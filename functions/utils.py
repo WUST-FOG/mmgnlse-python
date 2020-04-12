@@ -1,11 +1,6 @@
 def make_test_save_name(base, sim):
     save_name = base;
     
-    if sim['single_yes']:
-        save_name += '_single'
-    else:
-        save_name += '_double'
-    
     if sim['gpu_yes']:
         save_name += '_gpu'
     else:

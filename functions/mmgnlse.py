@@ -61,16 +61,16 @@ def mmgnlse(fiber, initial_condition, sim):
     num_large_steps_persave = sim['save_period']/large_step
     num_saves_total = fiber['L0']/sim['save_period']
     
-    if num_large_steps_total+5e-11%1 > 1e-10:
-        sys.exit('Error in GMMNLSE_MPA_propagate: the large step size is {1:f} m and the fiber length is {2:f} m, which are not commensurate'.format(large_step, fiber['L0']))
+    if (num_large_steps_total+5e-11)%1 > 1e-10:
+        sys.exit('Error in GMMNLSE_MPA_propagate: the large step size is {:f} m and the fiber length is {:f} m, which are not commensurate'.format(large_step, fiber['L0']))
     
     
-    if num_large_steps_persave+5e-11%1 > 1e-10:
-        sys.exit('Error in GMMNLSE_MPA_propagate: the large step size is {1:g} m and the save period is {2:g} m, which are not commensurate'.format(large_step, sim['save_period']))
+    if (num_large_steps_persave+5e-11)%1 > 1e-10:
+        sys.exit('Error in GMMNLSE_MPA_propagate: the large step size is {:g} m and the save period is {:g} m, which are not commensurate'.format(large_step, sim['save_period']))
     
     
-    if num_saves_total+5e-11%1 > 1e-10:
-        sys.exit('Error in GMMNLSE_MPA_propagate: the save period is {1:f} m and the fiber length is {2:f} m, which are not commensurate'.format(sim['save_period'], fiber['L0']))
+    if (num_saves_total+5e-11)%1 > 1e-10:
+        sys.exit('Error in GMMNLSE_MPA_propagate: the save period is {:f} m and the fiber length is {:f} m, which are not commensurate'.format(sim['save_period'], fiber['L0']))
     
     
     ## Work out the operlap tensor details
@@ -314,7 +314,7 @@ def mmgnlse(fiber, initial_condition, sim):
         
         # Also print the time per step if verbose
         if sim['verbose']:
-            print(time.time() - t_in_loop)
+            print('Elapsed time is {} seconds.'.format(time.time() - t_in_loop))
     
     # Just to get an accurate timing, wait before recording the time
     if sim['gpu_yes']:

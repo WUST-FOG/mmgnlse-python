@@ -49,18 +49,17 @@ del indices
 
 sim ={
       'f0':c/lambda0, # central pulse frequency (THz)
-#      'fr':0.18,
       'sw': True, # 1 includes self-steepening, 0 does not
-      'M': 10,
-      'deltaZ': 5e-6,
+#      'fr':0.18,
+      'M': 20,
+      'deltaZ': 5e-7,
       'n_tot_max': 20,
       'n_tot_min': 2,
-      'tol': 5*1e-4,
-      'save_period': 0, # 0 - just set it to be the fiber length
+      'tol': 5e-4,
+      'save_period': 1e-5, # if you set 0 it will be the fiber length
       'SK_factor': 1,
       'check_nan': True,
       'verbose': True,
-      'single_yes': True,
       'gpu_yes': False,
       'mpa_yes': False
      }
