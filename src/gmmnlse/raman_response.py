@@ -1,0 +1,179 @@
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
+def raman_blowwood(T: ArrayLike) -> tuple[float, NDArray[np.float64]]:
+    """
+    Single-Lorentzian silica Raman response function based on the Blow-Wood model.
+
+    Parameters
+    ----------
+    T : ArrayLike
+        Time grid in picoseconds [ps].
+
+    Returns
+    -------
+    fr : float
+        Fractional Raman contribution (0.18).
+    RT : NDArray[np.float64]
+        Normalized Raman impulse response h_R(T) in [1/ps].
+
+    References
+    ----------
+    K. J. Blow and D. Wood, "Theoretical description of transient stimulated Raman
+    scattering in optical fibers," IEEE J. Quantum Electron. 25(12), 2665-2673 (1989).
+    """
+    t_arr = np.asarray(T, dtype=np.float64)
+    fr = 0.18
+    tau1 = 0.0122  # ps
+    tau2 = 0.032   # ps
+
+    ha = (
+        ((tau1**2 + tau2**2) / (tau1 * tau2**2))
+        * np.exp(-t_arr / tau2)
+        * np.sin(t_arr / tau1)
+    )
+    RT = np.where(t_arr < 0.0, 0.0, ha)
+
+    return fr, RT
+
+
+def raman_holltrell(T: ArrayLike) -> tuple[float, NDArray[np.float64]]:
+    """
+    Multi-vibrational-mode silica Raman response function based on the
+    Hollenbeck-Cantrell intermediate-broadening model (13 Gaussian-Lorentzian modes).
+
+    Parameters
+    ----------
+    T : ArrayLike
+        Uniformly spaced time grid in picoseconds [ps].
+
+    Returns
+    -------
+    fr : float
+        Fractional Raman contribution (0.20).
+    RT : NDArray[np.float64]
+        Area-normalized Raman impulse response h_R(T) in [1/ps].
+
+    References
+    ----------
+    D. Hollenbeck and C. D. Cantrell, "Multiple-vibrational-mode model for fiber-optic
+    Raman gain spectrum and response function," J. Opt. Soc. Am. B 19(12), 2886-2892 (2002).
+    """
+    t_arr = np.asarray(T, dtype=np.float64)
+    fr = 0.2
+    c_nm_ps = 299792458.0 * 1e-3  # Speed of light in [nm/ps]
+
+    # Vibrational mode parameters: center frequency [1/cm], peak intensity,
+    # Gaussian FWHM [1/cm], and Lorentzian FWHM [1/cm]
+    component_pos = np.array([
+        56.25, 100.0, 231.25, 362.5, 463.0, 497.0,
+        611.5, 691.67, 793.67, 835.5, 930.0, 1080.0, 1215.0,
+    ], dtype=np.float64)
+
+    amplitudes = np.array([
+        1.0, 11.40, 36.67, 67.67, 74.0, 4.5,
+        6.8, 4.6, 4.2, 4.5, 2.7, 3.1, 3.0,
+    ], dtype=np.float64)
+
+    gauss_fwhm = np.array([
+        52.10, 110.42, 175.00, 162.50, 135.33,
+        24.5, 41.5, 155.00, 59.5, 64.3, 150.0, 91.0, 160.0,
+    ], dtype=np.float64)
+
+    lorentz_fwhm = np.array([
+        17.37, 38.81, 58.33, 54.17, 45.11, 8.17,
+        13.83, 51.67, 19.83, 21.43, 50.00, 30.33, 53.33,
+    ], dtype=np.float64)
+
+    # Convert spectroscopic wavenumbers [1/cm] to angular frequencies [rad/ps]
+    w = 1e-7 * 2.0 * np.pi * c_nm_ps * component_pos
+    L = 1e-7 * np.pi * c_nm_ps * gauss_fwhm
+    gamma = 1e-7 * np.pi * c_nm_ps * lorentz_fwhm
+
+    # Intermediate-broadening impulse response summed across all 13 modes
+    t_exp = t_arr[..., None]
+    modes = (
+        amplitudes
+        * np.exp(-gamma * t_exp)
+        * np.exp(-(L**2) * (t_exp**2) / 4.0)
+        * np.sin(w * t_exp)
+    )
+    RT = np.sum(modes, axis=-1)
+    RT = np.where(t_arr < 0.0, 0.0, RT)
+
+    # Normalize impulse response so integral(RT * dt) == 1
+    dt = float(t_arr[1] - t_arr[0])
+    integral = np.sum(RT) * dt
+    if integral > 0.0:
+        RT = RT / integral
+
+    return fr, RT
+
+
+def raman_linagrawal(T: ArrayLike) -> tuple[float, NDArray[np.float64]]:
+    """
+    Silica Raman response function including both anisotropic and isotropic
+    (boson-peak) vibrational contributions based on the Lin-Agrawal model.
+
+    Parameters
+    ----------
+    T : ArrayLike
+        Time grid in picoseconds [ps].
+
+    Returns
+    -------
+    fr : float
+        Fractional Raman contribution (0.245).
+    RT : NDArray[np.float64]
+        Normalized Raman impulse response h_R(T) in [1/ps].
+
+    References
+    ----------
+    Q. Lin and G. P. Agrawal, "Raman response function for silica fibers,"
+    Opt. Lett. 31(21), 3086-3088 (2006).
+    """
+    t_arr = np.asarray(T, dtype=np.float64)
+    fr = 0.245
+    tau1 = 0.0122  # ps
+    tau2 = 0.032   # ps
+    taub = 0.096   # ps
+    fb = 0.21
+    fc = 0.04
+    fa = 1.0 - fb - fc
+
+    # Anisotropic (ha) and isotropic boson-peak (hb) responses
+    ha = (
+        ((tau1**2 + tau2**2) / (tau1 * tau2**2))
+        * np.exp(-t_arr / tau2)
+        * np.sin(t_arr / tau1)
+    )
+    hb = ((2.0 * taub - t_arr) / (taub**2)) * np.exp(-t_arr / taub)
+
+    RT = (fa + fc) * ha + fb * hb
+    RT = np.where(t_arr < 0.0, 0.0, RT)
+
+    return fr, RT
+
+
+if __name__ == "__main__":
+    import matplotlib.pyplot as plt
+
+    t_width = 1.0  # ps
+    n = 2**12
+    t = np.linspace(-0.1, t_width, n)
+
+    _, rb = raman_blowwood(t)
+    _, rh = raman_holltrell(t)
+    _, rl = raman_linagrawal(t)
+
+    plt.figure(figsize=(8, 4))
+    plt.plot(t, rb, label="Blow-Wood (fr=0.18)")
+    plt.plot(t, rh, label="Hollenbeck-Cantrell (fr=0.20)")
+    plt.plot(t, rl, label="Lin-Agrawal (fr=0.245)")
+    plt.xlim([-0.05, 0.5])
+    plt.xlabel("Time (ps)")
+    plt.ylabel("Raman Response h_R(t) (1/ps)")
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.show()

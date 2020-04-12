@@ -2,48 +2,13 @@ import numpy as np
 import time, sys
 import scipy.interpolate
 
-from functions.raman_response import raman_holltrell, raman_blowwood
-from functions.alghoritms import GMMNLSE_MPA_step, GMMNLSE_ss_step
+from src.gmmnlse.raman_response import raman_holltrell, raman_blowwood
+from src.gmmnlse.alghoritms import GMMNLSE_MPA_step, GMMNLSE_ss_step
 c = 2.99792458e-4 # speed of ligth m/ps
 
-#class MMGNLSE:
-#    def __init__(self, n, twidth, wavelength, flength, **kwargs):
-#        print()
 
-        
 def mmgnlse(fiber, initial_condition, sim):
     # GMMNLSE_MPA_propagate  Propagate an initial multi-mode pulse through an arbitrary distance of optical fiber
-    #
-    # fiber.betas - betas(i, :) = (i-1)th order dispersion coefficient for each mode, in ps**n/m
-    # fiber.SR - SR tensor, in m**-2
-    # fiber.L0 - length of fiber, in m
-    #
-    # initial_condition.dt - time step
-    # initial_condition.fields - initial field, in W**1/2, (Nxnum_modes). If the size is (Nxnum_modesxS), then it will take the last S
-    # 
-    # sim.f0 - center frequency, in THz
-    # sim['fr'] - Raman proportion
-    # sim.sw - 1 includes self-steepening, 0 does not
-    # sim['deltaZ'] - small step size, in m
-    # sim.M - parallel extent for MPA, 1 is no parallelization
-    # sim.n_tot_max - maximum number of iterations for MPA
-    # sim.n_tot_min - minimum number of iterations for MPA
-    # sim.tol - tolerance for convergence for MPA
-    # sim.save_period - spatial period between saves, in m. 0 = only save input and output
-    # sim['single_yes'] - 1 = single, 0 = double
-    # sim['gpu_yes'] - 1 = GPU, 0 = CPU
-    # sim['mpa_yes'] - 1 = MPA, 0 = split step
-    # sim['SK_factor'] - SK = SK_factor * fiber.SR
-    # sim.use_const_mem - 1 = use the GPUs constant memory if possible, 0 = only use global memory
-    # sim['check_nan']  - 1 = Check if the field has NaN components each roundtrip, 0 = do not
-    # sim.verbose - 1 = print extra information, 0 = stay silent
-    # sim.cuda_dir_path - path to the cuda directory into which ptx files will be comnp.piled and stored
-    #
-    # Output:
-    # foutput.fields - (N, num_modes, num_save_points) matrix with the multimode field at each save point
-    # foutput.dt - time grid point spacing, to fully identify the field
-    # foutput.seconds - time spent in the main loop
-    # foutput.full_iterations_hist - histogram of the number of iterations, accumulated and saved between each save point
     
     ## Check the validity of input parameters
     
@@ -80,11 +45,6 @@ def mmgnlse(fiber, initial_condition, sim):
     N, num_modes = np.shape(initial_condition['fields'])
     
     # Find the permutations of SK and SR indices that need to be calculated
-#    
-#    if sim['gpu_yes']
-#        mode_info.SR = gpuArray(mode_info.SR)
-#       
-    
     # The indices of nonzero elements in SR will be stored in nonzero_midx1234s
     # If not using the GPU, we also need to calculate the indices that don't
     # have all zero coefficients for any given two indices
@@ -94,64 +54,6 @@ def mmgnlse(fiber, initial_condition, sim):
     mode_info['SR'] = np.array(list(map(lambda x: list(fiber['SR'][np.split(x,4)]), 
                                          mode_info['nonzero_midx1234s'].T)))
     mode_info['nonzero_midx34s'] = np.array(np.nonzero(fiber['SR'][:,:,0,0]))
-#    if sim['gpu_yes']:
-#        mode_info.nonzero_midx1234s = gpuArray(mode_info.nonzero_midx1234s)
-#        mode_info.nonzero_midx34s = gpuArray(mode_info.nonzero_midx34s)
-    
-    
-    
-#    ## Set up the GPU details
-#    if sim['gpu_yes']:
-#        gd = gpuDevice()
-#        
-#        if sim['single_yes']:
-#            num_size = 8 # 4 bytes * 2 for complex
-#            single_str = 'single'
-#        else:
-#            num_size = 16 # 8 bytes * 2 for complex
-#            single_str = 'double'
-#        
-#        
-#        specific_filename = ['calculate_sumterm_part_', single_str]
-#        cudaFilename = [specific_filename, '.cu']
-#        ptxFilename = [specific_filename, '.ptx']
-#        
-#        if ispc:
-#            sep_char = '\'
-#        else:
-#            sep_char = '/'
-#        
-#        
-#        if exist([sim.cuda_dir_path sep_char ptxFilename], 'file') == 0
-#            system(['nvcc -ptx "', sim.cuda_dir_path sep_char cudaFilename, '" --output-file "', sim.cuda_dir_path sep_char ptxFilename '"'])
-#        
-#        
-#        # Setup the kernel from the cu and ptx files
-#        kernel = parallel.gpu.CUDAKernel([sim.cuda_dir_path sep_char ptxFilename], [sim.cuda_dir_path sep_char cudaFilename])
-#        
-#        # Break up the computation into threads, and group them into blocks
-#        num_threads_per_block = floor(gd.MaxShmemPerBlock/(num_modes*(2+num_modes)*num_size))
-#        if num_threads_per_block < 32
-#            num_threads_per_block = 32
-#        
-#        if num_threads_per_block > gd.MaxThreadBlockSize(1)
-#            num_threads_per_block = gd.MaxThreadBlockSize(1)
-#        
-#        
-#        # The number of blocks is set based on the total number of threads
-#        if sim['mpa_yes']:
-#            tot_num_threads = N*(sim.M+1)
-#        else
-#            tot_num_threads = N
-#        
-#        
-#        num_blocks = ceil(tot_num_threads/num_threads_per_block)
-#        
-#        kernel.ThreadBlockSize = [num_threads_per_block,1,1]
-#        kernel.GridSize = [num_blocks,1,1]
-#        
-#        # Finally save the kernel
-#        sim.kernel = kernel
     
     ##
     ###########################################################################
@@ -195,9 +97,7 @@ def mmgnlse(fiber, initial_condition, sim):
                                    fiber['alpha'][0],
                                    fill_value = 'extrapolate')#,'spline',nan)
     alphaw = f(omegas+w0)
-#    findnan = isnan(alphaw)
-#    alphaw(findnan) = max(fiber['alpha'][0])
-    alphaw=0
+    alphaw=0 # TO DO: remove this line when the loss is implemented correctly
     # The dispersion term in the GMMNLSE, in frequency space
     D_op = np.zeros((N, num_modes),dtype=complex)
     
@@ -205,36 +105,14 @@ def mmgnlse(fiber, initial_condition, sim):
         D_op[:, mode_i] = - alphaw/2 + \
                         1j*(beta_calculation[:, mode_i] - beta0 - beta1 * omegas)
     
-    ## Pre-process as much as possible, denp.ping on the type of simulation
-#    if sim['gpu_yes']:
-#        omegas = gpuArray(omegas)
-    
+
     
     if sim['mpa_yes']:
-        print('MPA')
-        # Pre-compute exp(D_op*z) and exp(-D_op*z) for all z
-#        if sim['gpu_yes']:
-#            D_pos = zeros(N, num_modes, sim.M+1, 'gpuArray')
-#            D_neg = zeros(N, num_modes, sim.M+1, 'gpuArray')
-#        else:
-#            D_pos = zeros(N, num_modes, sim.M+1)
-#            D_neg = zeros(N, num_modes, sim.M+1)
-#    
-#        for zidx in range(sim['M']):
-#            D_pos(:, :, zidx+1) = exp(D_op*sim['deltaZ']*zidx)
-#            D_neg(:, :, zidx+1) = exp(-D_op*sim['deltaZ']*zidx)
-#            
-#        # Take into account the z-step
-#        D = D_op*sim['deltaZ']
-#        if sim['gpu_yes']:
-#            D = gpuArray(D)
-#        
+        print('MPA') # TO DO: remove this line when the MPA is implemented correctly       
     else:
         # If we're not using MPA then we don't bother with pre-calculating exp(D*z)
         D = D_op*sim['deltaZ']/2 # half here because of the symmetrized SS
-#        if sim['gpu_yes']:
-#            D = gpuArray(D)
-#        
+
     
     ##
     ###########################################################################
@@ -246,10 +124,7 @@ def mmgnlse(fiber, initial_condition, sim):
     
     sim['fr'], hr = raman_holltrell(t_shifted) #hr/np.trapz(t_shifted,hr)
     hrw = np.fft.ifft(hr)*N # The factor of N is needed because of how ifft is defined
-    
-#    if sim['gpu_yes']:
-#        hrw = gpuArray(hrw)
-#    
+
 
     ## Setup the exact save points
     
@@ -267,10 +142,7 @@ def mmgnlse(fiber, initial_condition, sim):
     # This gets passed to the step function, so if using the GPU it also needs
     # to live on the GPU
     last_result = np.fft.ifft(initial_condition['fields'])
-    
-#    if sim['gpu_yes']:
-#        last_result = gpuArray(last_result)
-    
+
     # Finally, setup a small matrix to track the number of iterations per step
     if sim['mpa_yes']:
         iterations_hist = np.zeros((sim['n_tot_max'], 1))
@@ -319,7 +191,6 @@ def mmgnlse(fiber, initial_condition, sim):
     # Just to get an accurate timing, wait before recording the time
     if sim['gpu_yes']:
         print(" ")
-#        wait(gd)
     
     fulltime = time.time() - time_0
     
