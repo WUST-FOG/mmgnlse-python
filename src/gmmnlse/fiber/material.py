@@ -101,32 +101,3 @@ def alpha_multimode(wavelength_um: ArrayLike, doping_mol_frac: float) -> NDArray
 
     return alpha_oh + alpha_rayleigh + alpha_ir
 
-
-def build_MMgaussian(tfwhm, time_window, total_energy, num_modes, 
-                     N, coeffs = None, center=0, gaussexpo = 1):
-    # build_MMgaussian - function that builds a multimode supergaussian temporal pulse 
-    
-    
-    # Set defaults for optional inputs
-    if coeffs is None:
-        coeffs=np.ones((num_modes,1))
-        coeffs=coeffs/np.sqrt(sum(abs(coeffs)**2))
-    
-    t0 = tfwhm/1.665 # ps
-    dt = time_window/N # ps
-    t = np.linspace(-time_window / 2, time_window / 2, N) # siatka czasowa
-    #t = list(range(-int(N/2),int(N/2)-1))*dt # ps
-    
-    gexpo=2*gaussexpo
-    
-    # Construct a single gaussian electric field envelope, in W^0.5
-    P0  = np.sqrt(total_energy/(t0*np.sqrt(np.pi))*1e3)
-    time_profile = P0 \
-        *np.exp(-(t-center)**gexpo/(2*t0**gexpo))
-    
-    # Apply this time profile to each mode using the coefficients
-    field = np.zeros((N, num_modes), dtype='complex')
-    for idx in range(num_modes):
-         field[:, idx] = coeffs[idx]*time_profile 
-    
-    return {'fields':field, 'dt':dt}

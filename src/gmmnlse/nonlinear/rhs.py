@@ -1,0 +1,147 @@
+import numpy as np
+
+from src.gmmnlse.core.fft_backend import _fft
+from src.gmmnlse.nonlinear.kerr import compute_kerr
+from src.gmmnlse.nonlinear.shock import apply_self_steepening
+from src.gmmnlse.nonlinear.raman import compute_raman_sparse, compute_raman_sparse_mpa
+
+
+def get_dA_dz(
+    A_t,
+    dt,
+    sim,
+    mode_info,
+    hrw,
+    prefactor,
+):
+    """
+    Nonlinear RHS.
+    """
+
+    fft = _fft(sim)
+    N, num_modes = A_t.shape
+    fr = sim.fr
+
+    # Kerr
+    Up = compute_kerr(
+        A_t,
+        sim,
+        mode_info,
+    )
+
+    # Raman
+    if fr > 0:
+
+        Vpl = np.zeros(
+            (N, num_modes, num_modes),
+            dtype=np.complex128,
+        )
+
+        SR_values = mode_info.SR
+
+        indices = mode_info.nonzero_midx1234s
+
+        Vpl = compute_raman_sparse(fr, dt, fft,
+                                   hrw, Vpl, SR_values,
+                                   indices, A_t)
+
+        # final Raman sum
+        Up += (Vpl @ A_t[:, :, None])[:, :, 0]
+
+    # self steepening
+    return apply_self_steepening(prefactor, fft, Up)
+
+
+def get_dA_dz_mpa(
+    A_t,
+    dt,
+    sim,
+    mode_info,
+    hrw,
+    prefactor,
+):
+    N, num_modes, Mz = A_t.shape
+    fft = _fft(sim)
+    fr = sim.fr
+
+    # Kerr
+    Up = compute_kerr(
+        A_t,
+        sim,
+        mode_info,
+    )
+
+    # Raman
+    if fr > 0:
+        Vpl = np.zeros(
+            (N, num_modes, num_modes, Mz),
+            dtype=np.complex128,
+        )
+
+        SR_values = mode_info.SR
+
+        indices = mode_info.nonzero_midx1234s
+
+        Vpl = compute_raman_sparse_mpa(fr, dt, fft,
+                                       hrw, Vpl, SR_values,
+                                       indices, A_t)
+
+        # final Raman sum
+        Up += np.matmul(
+            Vpl.transpose(0, 3, 1, 2),
+            A_t.transpose(0, 2, 1)[..., None],
+        )[..., 0].transpose(0, 2, 1)
+
+    # self steepening
+    return apply_self_steepening(prefactor, fft, Up)
+
+
+def _build_nonlinear_polarization(A_t, dt, sim, mode_info, hrw, fft):
+    """Compute time-domain nonlinear polarization P_NL(t) = Kerr + Raman."""
+    N, num_modes = A_t.shape
+    fr = sim.fr
+
+    Up = compute_kerr(A_t, sim, mode_info)
+
+    if fr > 0:
+        Vpl = np.zeros((N, num_modes, num_modes), dtype=np.complex128)
+        Vpl = compute_raman_sparse(
+            fr, dt, fft, hrw, Vpl, mode_info.SR, mode_info.nonzero_midx1234s, A_t
+        )
+        Up += (Vpl @ A_t[:, :, None])[:, :, 0]
+
+    return Up
+
+
+def get_dA_dz_freq(A_t, dt, sim, mode_info, hrw, prefactor):
+    """
+    Evaluate nonlinear RHS directly in the FREQUENCY domain:
+    dA_NL(w)/dz = prefactor(w) * IFFT(P_NL(t)),
+    avoiding the redundant FFT -> IFFT round-trip in RK4IP and MPA.
+    """
+    fft = _fft(sim)
+    Up = _build_nonlinear_polarization(A_t, dt, sim, mode_info, hrw, fft)
+    return prefactor[:, None] * fft.ifft(Up, axis=0)
+
+
+def get_dA_dz_mpa_freq(A_t, dt, sim, mode_info, hrw, prefactor):
+    """
+    Evaluate batched 3D nonlinear RHS directly in the FREQUENCY domain for MPA.
+    """
+    N, num_modes, Mz = A_t.shape
+    fft = _fft(sim)
+    fr = sim.fr
+
+    Up = compute_kerr(A_t, sim, mode_info)
+
+    if fr > 0:
+        Vpl = np.zeros((N, num_modes, num_modes, Mz), dtype=np.complex128)
+        Vpl = compute_raman_sparse_mpa(
+            fr, dt, fft, hrw, Vpl, mode_info.SR, mode_info.nonzero_midx1234s, A_t
+        )
+        Up += np.matmul(
+            Vpl.transpose(0, 3, 1, 2),
+            A_t.transpose(0, 2, 1)[..., None],
+        )[..., 0].transpose(0, 2, 1)
+
+    return prefactor[:, None, None] * fft.ifft(Up, axis=0)

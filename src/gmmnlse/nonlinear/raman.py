@@ -1,6 +1,51 @@
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+
+def compute_raman_sparse(fr, dt, fft, hrw, Vpl,
+                         SR_values, indices, A_t):
+    """Compute sparse multimode Raman response tensor Vpl in the time domain."""
+    for nz_idx in range(len(SR_values)):
+        m1, m2, m3, m4 = indices[:, nz_idx]
+        Vpl[:, m1, m2] += (
+            SR_values[nz_idx]
+            * A_t[:, m3]
+            * np.conj(A_t[:, m4])
+        )
+
+    Vpl = (
+        fr
+        * dt
+        * fft.fft(
+            hrw[:, None, None] * fft.ifft(Vpl, axis=0),
+            axis=0,
+        )
+    )
+    return Vpl
+
+
+def compute_raman_sparse_mpa(fr, dt, fft, hrw, Vpl,
+                             SR_values, indices, A_t):
+    """Compute batched 3D sparse multimode Raman response tensor Vpl for MPA."""
+    for nz_idx in range(len(SR_values)):
+        m1, m2, m3, m4 = indices[:, nz_idx]
+        Vpl[:, m1, m2, :] += (
+            SR_values[nz_idx]
+            * A_t[:, m3, :]
+            * np.conj(A_t[:, m4, :])
+        )
+
+    Vpl = (
+        fr
+        * dt
+        * fft.fft(
+            hrw[:, None, None, None] * fft.ifft(Vpl, axis=0),
+            axis=0,
+        )
+    )
+    return Vpl
+
+
 def raman_blowwood(T: ArrayLike) -> tuple[float, NDArray[np.float64]]:
     """
     Single-Lorentzian silica Raman response function based on the Blow-Wood model.
