@@ -60,12 +60,12 @@ src/gmmnlse
 │   ├── pulse.py               # Multimode pulse builders (Gaussian, Super-Gaussian, Sech)
 │   └── material.py            # Material dispersion and refractive index utilities
 │
-├── examples
+├── benchmarks
 │   ├── benchmark_kerr.py
 │   └── benchmark_rhs.py
 │
 ├── examples
-│   ├── 01_supercontinuum_generation.py
+│   └── 01_supercontinuum_generation.py
 │
 └── requirements.txt
 ```

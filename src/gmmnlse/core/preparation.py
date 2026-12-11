@@ -69,8 +69,7 @@ def build_dispersion(
     num_modes,
     omegas,
 ):
-
-    w0 = 2 * np.pi * config.f0
+    w0 = 2.0 * np.pi * config.f0
 
     beta = calculate_beta(
         N,
@@ -81,50 +80,36 @@ def build_dispersion(
         omegas,
     )
 
-    idx0 = np.argmin(
-        np.abs(omegas)
-    )
+    idx0 = np.argmin(np.abs(omegas))
+    dw = omegas[idx0 + 1] - omegas[idx0]
 
-    dw = (
-        omegas[idx0 + 1]
-        - omegas[idx0]
-    )
+    # Reference group velocity & phase from fundamental mode (mode 0)
+    beta1 = (beta[idx0 + 1, 0] - beta[idx0, 0]) / dw
+    beta0 = beta[idx0, 0]
 
-    if num_modes == 1:
+    # Build frequency-dependent power loss [1/m] per mode (shape: (N, num_modes))
+    alphaw = np.zeros((N, num_modes), dtype=np.float64)
+    alpha_arr = np.asarray(fiber.alpha, dtype=np.float64)
 
-        beta1 = (beta[idx0 + 1, 0] - beta[idx0, 0]) / dw
-        beta0 = beta[idx0, 0]
+    if alpha_arr.size > 0 and np.any(alpha_arr != 0):
+        w_target = np.maximum(omegas + w0, 1e-6)
+        if alpha_arr.ndim == 1:
+            f_loss = extrapolate_loss(fiber.lambdas, alpha_arr)
+            alphaw[:, :] = np.maximum(f_loss(w_target), 0.0)[:, None]
+        elif alpha_arr.shape[0] == 1:
+            f_loss = extrapolate_loss(fiber.lambdas, alpha_arr[0])
+            alphaw[:, :] = np.maximum(f_loss(w_target), 0.0)[:, None]
+        else:
+            # Per-mode loss: shape (num_modes, num_lambda) or (num_lambda, num_modes)
+            alpha_by_mode = alpha_arr if alpha_arr.shape[0] == num_modes else alpha_arr.T
+            for mode in range(num_modes):
+                f_loss = extrapolate_loss(fiber.lambdas, alpha_by_mode[mode])
+                alphaw[:, mode] = np.maximum(f_loss(w_target), 0.0)
 
-    else:
-
-        beta1 = (
-            beta[idx0 + 1, 1]
-            - beta[idx0, 1]
-        ) / dw
-
-        beta0 = beta[idx0, 1]
-
-    ## TODO - loss -> currently switched off
-    if fiber.alpha.any():
-        f = extrapolate_loss(fiber.lambdas, fiber.alpha)
-        alphaw = f(omegas + w0)
-        # findnan = isnan(alphaw)
-        # alphaw(findnan) = max(fiber['alpha'][0])
-    # else:
-    #    alphaw = 0
-    alphaw = 0
-
-    D_op = np.zeros(
-        (N, num_modes),
-        dtype=np.complex128,
-    )
-
+    D_op = np.zeros((N, num_modes), dtype=np.complex128)
     for mode in range(num_modes):
-
-        D_op[:, mode] = - alphaw / 2 + 1j * (
-            beta[:, mode]
-            - beta0
-            - beta1 * omegas
+        D_op[:, mode] = -0.5 * alphaw[:, mode] + 1j * (
+            beta[:, mode] - beta0 - beta1 * omegas
         )
 
     return D_op

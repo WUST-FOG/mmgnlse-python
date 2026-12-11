@@ -79,3 +79,53 @@ def test_invalid_raman_model_raises(short_fiber, sech_pulse, base_config):
     with pytest.raises(ValueError, match="Unknown raman_model"):
         MMGNLSE(fiber=short_fiber, pulse=sech_pulse, config=cfg)
 
+@pytest.mark.parametrize("solver_name", ["ssfm", "ssfm_adaptive", "rk4ip_fixed", "rk4ip_adaptive", "mpa", "mpa_vectorized"])
+def test_fiber_loss_follows_beer_lambert_law(short_fiber, sech_pulse, base_config, solver_name):
+    """When n2=0 and power loss alpha > 0 [1/m], pulse energy must decay as exp(-alpha * L)."""
+    short_fiber.n2 = 0.0
+    alpha_np_m = 250.0  # 1/m -> exp(-250 * 0.002) = exp(-0.5) ≈ 0.60653
+    short_fiber.alpha = np.full((1, len(short_fiber.lambdas)), alpha_np_m)
+
+    extra = {"M": 4, "n_tot_max": 10, "n_tot_min": 1, "tol": 1e-5} if solver_name.startswith("mpa") else {}
+    if solver_name in ("ssfm_adaptive", "rk4ip_adaptive"):
+        extra["tol"] = 1e-5
+
+    if solver_name in ("ssfm_adaptive", "rk4ip_adaptive"):
+        dz = short_fiber.L0 / 10
+    elif solver_name.startswith("mpa"):
+        dz = 5e-6
+    else:
+        dz = 2e-5
+
+    cfg = SimulationConfig(**base_config, solver=solver_name, deltaZ=dz, **extra)
+    out = MMGNLSE(fiber=short_fiber, pulse=sech_pulse, config=cfg).run()
+
+    e_in = np.sum(np.abs(sech_pulse.fields[:, 0]) ** 2)
+    e_out = np.sum(np.abs(out["fields"][:, 0, -1]) ** 2)
+    expected_ratio = np.exp(-alpha_np_m * short_fiber.L0)
+
+    assert np.isclose(e_out / e_in, expected_ratio, rtol=1e-4)
+
+def test_per_mode_differential_loss(short_fiber, sech_pulse, base_config):
+    """Verify per-mode attenuation applies distinct loss rates to Mode 0 and Mode 1."""
+    short_fiber.n2 = 0.0
+    alpha_0 = 100.0  # 1/m
+    alpha_1 = 500.0  # 1/m
+    short_fiber.alpha = np.vstack([
+        np.full(len(short_fiber.lambdas), alpha_0),
+        np.full(len(short_fiber.lambdas), alpha_1),
+    ])
+
+    # Put equal energy in Mode 0 and Mode 1
+    pulse_2mode = sech_pulse
+    pulse_2mode.fields[:, 1] = pulse_2mode.fields[:, 0].copy()
+
+    cfg = SimulationConfig(**base_config, solver="rk4ip_adaptive", deltaZ=short_fiber.L0 / 10, tol=1e-6)
+    out = MMGNLSE(fiber=short_fiber, pulse=pulse_2mode, config=cfg).run()
+
+    e0_ratio = np.sum(np.abs(out["fields"][:, 0, -1]) ** 2) / np.sum(np.abs(pulse_2mode.fields[:, 0]) ** 2)
+    e1_ratio = np.sum(np.abs(out["fields"][:, 1, -1]) ** 2) / np.sum(np.abs(pulse_2mode.fields[:, 1]) ** 2)
+
+    assert np.isclose(e0_ratio, np.exp(-alpha_0 * short_fiber.L0), rtol=1e-4)
+    assert np.isclose(e1_ratio, np.exp(-alpha_1 * short_fiber.L0), rtol=1e-4)
+

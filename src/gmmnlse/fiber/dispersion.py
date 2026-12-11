@@ -27,8 +27,14 @@ def calculate_beta(N, num_modes, w0, neff, lambdas, omegas):
     return beta_calculation
 
 
-def extrapolate_loss(lambdas, alpha):
-    return scipy.interpolate.interp1d(2 * np.pi * c / lambdas,
-                                       alpha,
-                                       fill_value='extrapolate')  # ,'spline',nan)
+def extrapolate_loss(lambdas, alpha_1d):
+    """Interpolate 1D power loss alpha(w) [1/m] with constant boundary clamping (no negative gain)."""
+    w = 2.0 * np.pi * (c / lambdas)
+    return scipy.interpolate.interp1d(
+        w,
+        alpha_1d,
+        kind="linear",
+        bounds_error=False,
+        fill_value=(float(alpha_1d[-1]), float(alpha_1d[0])),
+    )
 
