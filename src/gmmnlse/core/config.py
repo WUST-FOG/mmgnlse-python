@@ -20,6 +20,8 @@ class Fiber:
     n2: float
     L0: float
 
+    betas: np.ndarray | None = None
+
 
 @dataclass
 class Pulse:

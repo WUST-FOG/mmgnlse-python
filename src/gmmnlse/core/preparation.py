@@ -7,6 +7,7 @@ from gmmnlse.core.config import (
 from gmmnlse.core.constants import c
 from gmmnlse.fiber.dispersion import (
     calculate_beta,
+    calculate_beta_from_taylor,
     extrapolate_loss,
 )
 from gmmnlse.nonlinear.raman import raman_blowwood, raman_holltrell, raman_linagrawal
@@ -70,22 +71,27 @@ def build_dispersion(
     omegas,
 ):
     w0 = 2.0 * np.pi * config.f0
+    betas_attr = getattr(fiber, "betas", None)
 
-    beta = calculate_beta(
-        N,
-        num_modes,
-        w0,
-        fiber.neff,
-        fiber.lambdas,
-        omegas,
-    )
-
-    idx0 = np.argmin(np.abs(omegas))
-    dw = omegas[idx0 + 1] - omegas[idx0]
-
-    # Reference group velocity & phase from fundamental mode (mode 0)
-    beta1 = (beta[idx0 + 1, 0] - beta[idx0, 0]) / dw
-    beta0 = beta[idx0, 0]
+    if betas_attr is not None:
+        # Exact Taylor dispersion directly on the FFT frequency grid (no interpolation loss)
+        beta_rel = calculate_beta_from_taylor(N, num_modes, w0, betas_attr, omegas)
+        beta0 = 0.0
+        beta1 = 0.0
+        beta = beta_rel
+    else:
+        beta = calculate_beta(
+            N,
+            num_modes,
+            w0,
+            fiber.neff,
+            fiber.lambdas,
+            omegas,
+        )
+        idx0 = np.argmin(np.abs(omegas))
+        dw = omegas[idx0 + 1] - omegas[idx0]
+        beta1 = (beta[idx0 + 1, 0] - beta[idx0, 0]) / dw
+        beta0 = beta[idx0, 0]
 
     # Build frequency-dependent power loss [1/m] per mode (shape: (N, num_modes))
     alphaw = np.zeros((N, num_modes), dtype=np.float64)
@@ -100,7 +106,6 @@ def build_dispersion(
             f_loss = extrapolate_loss(fiber.lambdas, alpha_arr[0])
             alphaw[:, :] = np.maximum(f_loss(w_target), 0.0)[:, None]
         else:
-            # Per-mode loss: shape (num_modes, num_lambda) or (num_lambda, num_modes)
             alpha_by_mode = alpha_arr if alpha_arr.shape[0] == num_modes else alpha_arr.T
             for mode in range(num_modes):
                 f_loss = extrapolate_loss(fiber.lambdas, alpha_by_mode[mode])

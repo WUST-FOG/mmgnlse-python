@@ -33,41 +33,53 @@ Built on a clean, extensible architecture supporting multiple numerical integrat
 ## Repository Structure
 
 ```text
-src/gmmnlse
+```text
+mmgnlse-python/
+├── pyproject.toml
+├── requirements.txt
+├── README.md
 │
-├── core
-│   ├── config.py              # Dataclasses for SimulationConfig, Fiber, Pulse, and operators
-│   ├── constants.py           # Physical constants (speed of light c in m/ps)
-│   ├── fft_backend.py         # Pluggable FFT backends
-│   ├── mmgnlse.py             # Main MMGNLSE solver orchestrator and stepping loop
-│   ├── metrics.py             # Accuracy and conservation metrics (field, spectrum, envelope, centroid, photon)
-│   └── preparation.py         # Functions for creating fiber properties, like dispersion, information about modes etc
+├── src/
+│   └── gmmnlse/
+│       ├── core/
+│       │   ├── config.py              # Dataclasses for SimulationConfig, Fiber, Pulse, and operators
+│       │   ├── constants.py           # Physical constants (speed of light c in m/ps)
+│       │   ├── fft_backend.py         # Pluggable FFT backends (NumPy, SciPy, pyFFTW, CuPy)
+│       │   ├── mmgnlse.py             # Main MMGNLSE solver orchestrator and stepping loop
+│       │   ├── metrics.py             # Accuracy and conservation metrics
+│       │   └── operators.py           # Functions to build needed operators
+│       │
+│       ├── solvers/
+│       │   ├── rk4ip.py               # Fixed and adaptive embedded RK4(3) Interaction Picture solvers
+│       │   ├── ssfm.py                # Fixed and adaptive embedded RK4(3) Split-Step Fourier solvers
+│       │   └── mpa.py                 # Slice-wise and vectorized Massively Parallel Algorithm (MPA) solvers
+│       │
+│       ├── nonlinear/
+│       │   ├── kerr.py                # Sparse Kerr accumulation (NumPy, vectorized MPA, parallel Numba)
+│       │   ├── raman.py               # Sparse Raman convolution (NumPy, parallel Numba) & silica models
+│       │   ├── shock.py               # Self-steepening / optical shock prefactor and frequency operator
+│       │   └── rhs.py                 # Time- and frequency-domain nonlinear RHS assembly
+│       │
+│       ├── fiber/
+│       │   ├── dispersion.py          # Taylor & n_eff dispersion, loss extrapolation
+│       │   ├── synthetic.py           # Synthetic multimode fiber generator for solver validation
+│       │   ├── pulse.py               # Multimode pulse builders (Gaussian, Super-Gaussian, Sech)
+│       │   └── material.py            # GeO2-doped silica Sellmeier & spectral attenuation models
+│       │
+│       ├── examples/
+│       │   ├── 01_supercontinuum_generation.py
+│       │   ├── 02_gvd_pulse_broadening.py
+│       │   └── 03_soliton_propagation.py
+│       │
+│       └── benchmarks/
+│           ├── benchmark_kerr.py
+│           └── benchmark_rhs.py
 │
-├── solvers
-│   ├── rk4ip.py               # Fixed and adaptive embedded RK4(3) Interaction Picture solvers
-│   ├── ssfm.py                # Fixed and adaptive embedded RK4(3) Split-Step Fourier solvers
-│   └── mpa.py                 # Slice-wise and vectorized Massively Parallel Algorithm (MPA) solvers
-│
-├── nonlinear
-│   ├── kerr.py                # Sparse Kerr accumulation
-│   ├── raman.py               # Sparse Raman convolution and silica response models
-│   ├── shock.py               # Self-steepening / optical shock prefactor and frequency operator
-│   └── rhs.py                 # Time- and frequency-domain nonlinear RHS assembly
-│
-├── fiber
-│   ├── dispersion.py          # Frequency-grid beta(w) interpolation
-│   ├── synthetic.py           # Synthetic multimode fiber generator for solver validation
-│   ├── pulse.py               # Multimode pulse builders (Gaussian, Super-Gaussian, Sech)
-│   └── material.py            # Material dispersion and refractive index utilities
-│
-├── benchmarks
-│   ├── benchmark_kerr.py
-│   └── benchmark_rhs.py
-│
-├── examples
-│   └── 01_supercontinuum_generation.py
-│
-└── requirements.txt
+└── tests/
+    ├── conftest.py
+    ├── test_metrics.py
+    ├── test_physics_models.py
+    └── test_solvers.py
 ```
 
 ---
@@ -90,6 +102,26 @@ cd mmgnlse-python
 # or without
 pip install -e .
 ```
+---
+
+## Physics Examples
+
+Run any of the included examples from the repository root:
+
+1. **Octave-Spanning Supercontinuum Generation (Dudley et al., 2006)** - 6-solver comparison of a $50\text{ fs}$, $10\text{ kW}$ pulse at $835\text{ nm}$ in a $15\text{ cm}$ photonic crystal fiber:
+   ```bash
+   python -m gmmnlse.example.01_supercontinuum_generation
+   ```
+2. **Analytical GVD Pulse Broadening** - Linear Gaussian broadening over $3 L_D$ compared against exact complex analytical theory ($\tau(z)/\tau_0 = \sqrt{1 + (z/L_D)^2}$):
+   ```bash
+   python -m gmmnlse.example.02_gvd_pulse_broadening
+   ```
+3. **Fundamental Soliton ($N = 1$) Propagation** - Exact balance between anomalous dispersion ($\beta_2 < 0$) and Kerr self-phase modulation ($\gamma > 0$) across 5 soliton periods ($5 z_0$):
+   ```bash
+   python -m gmmnlse.example.03_soliton_propagation
+   ```
+
+---
 
 ## Benchmarks & Validation
 
@@ -115,7 +147,7 @@ python -m src.gmmnlse.example.01_supercontinuum_generation.py
 
 > **Notes on Interpreting These Results:**
 > - **Non-deterministic runtimes**: Wall-clock execution times vary depending on CPU architecture, core count, background load, and FFT backend threading.
-> - **High-soliton-number sensitivity**: At $N_{\text{sol}} \approx 8.7$, soliton fission is modulationally sensitive—minor step-size differences shift ejected Raman solitons by $\sim 15\text{–}30\text{ fs}$ ($\Delta t_c$) and alter carrier phases, inflating point-wise $L_2$ norms (`Field Err`, `Spec Err`) even when overall spectral broadening and photon conservation (`Photon Err`) agree closely.
+> - **High-soliton-number sensitivity**: At $N_{\text{sol}} \approx 8.7$, soliton fission is modulationally sensitive-minor step-size differences shift ejected Raman solitons by $\sim 15\text{–}30\text{ fs}$ ($\Delta t_c$) and alter carrier phases, inflating point-wise $L_2$ norms (`Field Err`, `Spec Err`) even when overall spectral broadening and photon conservation (`Photon Err`) agree closely.
 > - **Energy vs. Photon Conservation**: Because stimulated Raman scattering ($f_R = 0.18$) transfers $\sim 12.5\text{–}13\%$ of optical pulse energy to silica vibrational phonons during soliton red-shifting, total pulse energy decreases physically while **photon number** remains conserved.
 
 

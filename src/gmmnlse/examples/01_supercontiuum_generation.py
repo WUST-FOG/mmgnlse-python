@@ -1,4 +1,3 @@
-import math
 import time
 
 import numpy as np
@@ -20,6 +19,7 @@ from gmmnlse.fiber.synthetic import make_synthetic_fiber
 
 # Numerical & Physical Parameters (Dudley et al., RMP 2006)
 N = 2**14                 # Grid points
+num_modes = 1             # Single-mode fiber
 time_window = 12.5        # ps
 z_saves = 200             # Number of saved z-slices
 fiber_length = 0.15       # m (15 cm)
@@ -46,32 +46,19 @@ betas = np.array([
     -1.7140e-24   # beta_10 [ps^10/m]
 ])
 
-lambdas_taylor = np.linspace(350e-9, 2200e-9, 5000)
-w_taylor = 2 * np.pi * (c / lambdas_taylor)
-dw = w_taylor - w0
-
-# Smooth super-Gaussian frequency window prevents dw^10 blow-up at grid edges
-taper = np.exp(-0.5 * (dw / 1200.0)**4)
-
-beta_taylor = (1.45 * w_taylor / c)
-for order_idx, beta_val in enumerate(betas):
-    n = order_idx + 2
-    weight = 1.0 if n == 2 else taper
-    beta_taylor += weight * (beta_val / math.factorial(n)) * (dw**n)
-
-num_modes = 1
-neff_taylor = np.tile((beta_taylor * c / w_taylor).reshape(-1, 1), (1, num_modes))
+betas = np.array([
+    -11.830e-3, 8.1038e-5, -9.5205e-8, 2.0737e-10, -5.3943e-13,
+     1.3486e-15, -2.5495e-18, 3.0524e-21, -1.7140e-24
+])
 
 fiber = make_synthetic_fiber(
     num_modes=num_modes,
-    num_lambda=len(lambdas_taylor),
     lambda0=wavelength_nm * 1e-9,
     fiber_length=fiber_length,
 )
 fiber.n2 = n2_val
-fiber.lambdas = lambdas_taylor
-fiber.neff = neff_taylor
-fiber.alpha = np.zeros((1, len(lambdas_taylor)))
+fiber.betas = betas
+fiber.alpha = np.zeros((1, len(fiber.lambdas)))
 
 # Initial Hyperbolic Secant (Sech) pulse
 t = np.linspace(-time_window / 2, time_window / 2, N)
