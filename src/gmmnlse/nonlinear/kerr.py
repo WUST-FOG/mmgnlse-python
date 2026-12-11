@@ -1,4 +1,5 @@
 import numpy as np
+
 try:
     from numba import njit
     NUMBA_AVAILABLE = True

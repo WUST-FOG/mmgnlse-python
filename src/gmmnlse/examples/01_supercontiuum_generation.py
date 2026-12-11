@@ -1,22 +1,22 @@
-import time
 import math
+import time
+
 import numpy as np
 from matplotlib import pyplot as plt
 
-from gmmnlse.core.mmgnlse import MMGNLSE
 from gmmnlse.core.config import SimulationConfig
 from gmmnlse.core.constants import c
 from gmmnlse.core.metrics import (
-    relative_field_error,
+    photon_number_error,
     relative_energy_error,
+    relative_field_error,
     relative_spectrum_error,
     smoothed_spectrum_error,
     temporal_centroid_error_fs,
-    photon_number_error,
 )
-from gmmnlse.fiber.synthetic import make_synthetic_fiber
+from gmmnlse.core.mmgnlse import MMGNLSE
 from gmmnlse.fiber.pulse import build_pulse
-
+from gmmnlse.fiber.synthetic import make_synthetic_fiber
 
 # Numerical & Physical Parameters (Dudley et al., RMP 2006)
 N = 2**14                 # Grid points

@@ -1,10 +1,10 @@
 import numpy as np
 
-from gmmnlse.core.constants import c
 from gmmnlse.core.config import (
-    MPAOperators,
     ModeInfo,
+    MPAOperators,
 )
+from gmmnlse.core.constants import c
 from gmmnlse.fiber.dispersion import (
     calculate_beta,
     extrapolate_loss,

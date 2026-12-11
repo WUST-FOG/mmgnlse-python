@@ -2,8 +2,8 @@ import numpy as np
 
 from gmmnlse.core.fft_backend import _fft
 from gmmnlse.nonlinear.kerr import compute_kerr
-from gmmnlse.nonlinear.shock import apply_self_steepening
 from gmmnlse.nonlinear.raman import compute_raman_sparse, compute_raman_sparse_mpa
+from gmmnlse.nonlinear.shock import apply_self_steepening
 
 
 def get_dA_dz(

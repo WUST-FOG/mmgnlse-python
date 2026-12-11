@@ -1,10 +1,9 @@
+import importlib.util
+
 import numpy as np
 
-try:
-    from numba import njit
-    NUMBA_AVAILABLE = True
-except ImportError:
-    NUMBA_AVAILABLE = False
+NUMBA_AVAILABLE = importlib.util.find_spec("numba") is not None
+
 
 from gmmnlse.core.fft_backend import _fft
 from gmmnlse.nonlinear.rhs import get_dA_dz

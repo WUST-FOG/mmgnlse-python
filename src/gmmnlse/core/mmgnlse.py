@@ -1,34 +1,25 @@
-import time
 import sys
+import time
+
 import numpy as np
 
 from gmmnlse.core.config import (
     PropagationContext,
 )
-
 from gmmnlse.core.preparation import (
-    build_mode_info,
-    build_frequency_grid,
-    build_nonlinearity,
     build_dispersion,
+    build_frequency_grid,
+    build_mode_info,
     build_mpa_operators,
+    build_nonlinearity,
     build_raman,
 )
-
-from gmmnlse.solvers.ssfm import (
-    ssfm_step,
-    ssfm_adaptive_macro_step
-)
-
-from gmmnlse.solvers.rk4ip import (
-    rk4ip_adaptive_step,
-    rk4ip_step
-)
-
 from gmmnlse.solvers.mpa import (
     mpa_step,
     mpa_step_vectorized,
 )
+from gmmnlse.solvers.rk4ip import rk4ip_adaptive_step, rk4ip_step
+from gmmnlse.solvers.ssfm import ssfm_adaptive_macro_step, ssfm_step
 
 
 class MMGNLSE:
@@ -250,35 +241,34 @@ class MMGNLSE:
                 )
 
             # Check for any NaN elements, if desired
-            if self.config.check_nan:
-                if np.sum(np.isnan(current)):
-                    sys.exit('NaN field encountered, aborting')
+            if self.config.check_nan and np.sum(np.isnan(current)):
+                sys.exit('NaN field encountered, aborting')
 
             # If it's time to save, get the result from the GPU if needed,
             # transform to the time domain, and save it
-            if current_save < save_points:
-                if ((ii + 1) % save_freq) == 0:
 
-                    field_out_ii = np.fft.fft(
-                        current,
-                        axis=0,
-                    )
+            if current_save < save_points and ((ii + 1) % save_freq) == 0:
 
-                    field_out[:, :, current_save] = field_out_ii
+                field_out_ii = np.fft.fft(
+                    current,
+                    axis=0,
+                )
 
-                    if self.config.solver.startswith("mpa"):
-                        full_iterations_hist[
-                            :,
-                            current_save - 1
-                        ] = iterations_hist[:, 0]
+                field_out[:, :, current_save] = field_out_ii
 
-                        iterations_hist[:] = 0
+                if self.config.solver.startswith("mpa"):
+                    full_iterations_hist[
+                        :,
+                        current_save - 1
+                    ] = iterations_hist[:, 0]
 
-                    current_save += 1
+                    iterations_hist[:] = 0
+
+                current_save += 1
 
             # Also print the time per step if verbose
             if self.config.verbose:
-                print('Elapsed time is {} seconds.'.format(time.time() - t_in_loop))
+                print(f'Elapsed time is {time.time() - t_in_loop} seconds.')
 
         fulltime = time.time() - t0
 

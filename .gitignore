@@ -2,5 +2,9 @@ __pycache__/
 .idea/
 src/mmgnlse.egg-info/
 data/
+.pytest_cache
+*.egg-info
+*.png
 *.pyc
 *.m
+*.mat

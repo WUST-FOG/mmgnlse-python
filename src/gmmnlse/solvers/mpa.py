@@ -1,10 +1,7 @@
 import numpy as np
 
 from gmmnlse.core.fft_backend import _fft
-from gmmnlse.nonlinear.rhs import (
-    get_dA_dz_freq,
-    get_dA_dz_mpa_freq
-)
+from gmmnlse.nonlinear.rhs import get_dA_dz_freq, get_dA_dz_mpa_freq
 from gmmnlse.nonlinear.shock import build_shock_prefactor
 
 
