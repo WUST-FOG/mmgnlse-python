@@ -1,4 +1,4 @@
-![Visits Badge](https://badges.pufler.dev/visits/WUST-FOG/mmgnlse-python)
+![CI workflow badge](https://github.com/WUST-FOG/mmgnlse-python/workflows/CI/badge.svg)![Visits Badge](https://badges.pufler.dev/visits/WUST-FOG/mmgnlse-python)
 
 
 # GMMNLSE Python Solver
