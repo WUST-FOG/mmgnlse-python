@@ -6,6 +6,7 @@ import numpy as np
 DeviceType = Literal["cpu", "gpu"]
 ComputeBackend = Literal["numpy", "numba", "cupy"]
 FFTBackend = Literal["numpy", "scipy", "pyfftw", "cupy"]
+RamanModelType = Literal["blowwood", "holltrell", "linagrawal"]
 
 
 @dataclass
@@ -36,7 +37,8 @@ class SimulationConfig:
     # Physics & solver controls
     solver: Literal["ssfm", "ssfm_adaptive", "rk4ip", "rk4ip_fixed", "mpa", "mpa_vectorized"] = "ssfm"
     sw: bool = True
-    fr: float = 0.18
+    fr: float | None = None
+    raman_model: RamanModelType = "blowwood"
     SK_factor: float = 1.0
 
     # Unified execution & hardware configuration

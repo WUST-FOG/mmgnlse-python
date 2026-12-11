@@ -9,9 +9,13 @@ from gmmnlse.fiber.dispersion import (
     calculate_beta,
     extrapolate_loss,
 )
-from gmmnlse.nonlinear.raman import (
-    raman_holltrell,
-)
+from gmmnlse.nonlinear.raman import raman_blowwood, raman_holltrell, raman_linagrawal
+
+_RAMAN_MODELS = {
+    "blowwood": raman_blowwood,
+    "holltrell": raman_holltrell,
+    "linagrawal": raman_linagrawal,
+}
 
 
 def build_mode_info(fiber):
@@ -174,11 +178,20 @@ def build_mpa_operators(
 def build_raman(
     pulse,
     N,
+    raman_model="blowwood",
+    fr_override=None
 ):
+    """Build frequency-domain Raman response `hrw` for the selected silica model."""
+    model_key = raman_model.lower()
+    if model_key not in _RAMAN_MODELS:
+        raise ValueError(
+            f"Unknown raman_model '{raman_model}'. Choose from {list(_RAMAN_MODELS.keys())}."
+        )
 
     t = pulse.dt * np.arange(N)
-    fr, hr = raman_holltrell(t)
+    fr_default, hr = _RAMAN_MODELS[model_key](t)
     hrw = np.fft.ifft(hr) * N
 
+    fr = fr_default if fr_override is None else fr_override
     return fr, hrw
 

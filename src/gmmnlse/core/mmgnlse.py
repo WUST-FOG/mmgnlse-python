@@ -75,6 +75,8 @@ class MMGNLSE:
         fr, hrw = build_raman(
             self.pulse,
             N,
+            raman_model=getattr(self.config, "raman_model", "blowwood"),
+            fr_override=self.config.fr,
         )
 
         self.config.fr = fr

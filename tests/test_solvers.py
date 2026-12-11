@@ -45,3 +45,37 @@ def test_all_solvers_agree_and_conserve_photons(short_fiber, sech_pulse, base_co
     assert photon_number_error(sech_pulse.fields[:, 0], f_out, omegas, base_config["f0"]) < 1e-4
     assert relative_field_error(f_ref, f_out) < 5e-3
 
+@pytest.mark.parametrize(
+    "model_name,expected_fr",
+    [
+        ("blowwood", 0.18),
+        ("holltrell", 0.20),
+        ("linagrawal", 0.245),
+    ],
+)
+
+def test_raman_model_selection_and_default_fr(short_fiber, sech_pulse, base_config, model_name, expected_fr):
+    """Verify `raman_model` selects the requested response and populates default `fr`."""
+    cfg_dict = {k: v for k, v in base_config.items() if k != "fr"}
+    cfg = SimulationConfig(
+        **cfg_dict,
+        solver="rk4ip_adaptive",
+        deltaZ=short_fiber.L0 / 10,
+        raman_model=model_name,
+        fr=None,
+        tol=1e-5,
+    )
+    solver = MMGNLSE(fiber=short_fiber, pulse=sech_pulse, config=cfg)
+    assert np.isclose(solver.config.fr, expected_fr)
+
+    out = solver.run()
+    omegas = 2 * np.pi * np.fft.fftfreq(len(sech_pulse.fields), d=sech_pulse.dt)
+    assert photon_number_error(sech_pulse.fields[:, 0], out["fields"][:, 0, -1], omegas, base_config["f0"]) < 1e-4
+
+
+def test_invalid_raman_model_raises(short_fiber, sech_pulse, base_config):
+    """Unknown `raman_model` names should raise a clear ValueError."""
+    cfg = SimulationConfig(**base_config, deltaZ=1e-5, raman_model="unknown_model")
+    with pytest.raises(ValueError, match="Unknown raman_model"):
+        MMGNLSE(fiber=short_fiber, pulse=sech_pulse, config=cfg)
+
