@@ -25,7 +25,8 @@ Built on a clean, extensible architecture supporting multiple numerical integrat
   - First-order optical shock / self-steepening with frequency-clamped physical bounds.
 - **Validation & Benchmarking Suite**:
   - Built-in physical conservation and accuracy metrics (relative field/spectrum error, smoothed spectral envelope error, temporal centroid shift, energy error, and photon-number conservation).
-  - Dedicated benchmarks comparing solvers, FFT backends (`NumPy`, `pyFFTW`), and sparse tensor kernels.
+  - Parallel multi-core **Numba** JIT kernels (`backend="numba"`) for sparse Kerr and Raman tensor assembly/contraction.
+
 
 ---
 
@@ -60,6 +61,10 @@ src/gmmnlse
 │   └── material.py            # Material dispersion and refractive index utilities
 │
 ├── examples
+│   ├── benchmark_kerr.py
+│   └── benchmark_rhs.py
+│
+├── examples
 │   ├── 01_supercontinuum_generation.py
 │
 └── requirements.txt
@@ -74,21 +79,21 @@ src/gmmnlse
 - `numpy`
 - `scipy`
 - `matplotlib`
-- Optional: `numba` (CPU JIT acceleration for sparse Kerr loops), `pyfftw` (planned multi-threaded FFTs), `cupy` (planned GPU acceleration)
+- Optional: `numba` (CPU JIT acceleration for sparse Kerr loops and Raman tensor assembly/contraction), `pyfftw` (planned multi-threaded FFTs), `cupy` (planned GPU acceleration)
 
 ```bash
 git clone https://github.com/WUST-FOG/mmgnlse-python
 cd mmgnlse-python
 
 # Install the package in editable mode with dev tools
-#pip install -e ".[dev]"
+#pip install -e ".[all]"
 # or without
 pip install -e .
 ```
 
----
+## Benchmarks & Validation
 
-## Quick Start: Supercontinuum Generation (Dudley et al., 2006)
+### 1. Single-Mode Octave-Spanning Supercontinuum (Dudley et al., 2006)
 
 The example below simulates octave-spanning supercontinuum generation of a $50\text{ fs}$, $10\text{ kW}$ hyperbolic secant pulse at $835\text{ nm}$ in a $15\text{ cm}$ photonic crystal fiber comparing 6 solvers:
 
@@ -112,6 +117,29 @@ python -m src.gmmnlse.example.01_supercontinuum_generation.py
 > - **Non-deterministic runtimes**: Wall-clock execution times vary depending on CPU architecture, core count, background load, and FFT backend threading.
 > - **High-soliton-number sensitivity**: At $N_{\text{sol}} \approx 8.7$, soliton fission is modulationally sensitive—minor step-size differences shift ejected Raman solitons by $\sim 15\text{–}30\text{ fs}$ ($\Delta t_c$) and alter carrier phases, inflating point-wise $L_2$ norms (`Field Err`, `Spec Err`) even when overall spectral broadening and photon conservation (`Photon Err`) agree closely.
 > - **Energy vs. Photon Conservation**: Because stimulated Raman scattering ($f_R = 0.18$) transfers $\sim 12.5\text{–}13\%$ of optical pulse energy to silica vibrational phonons during soliton red-shifting, total pulse energy decreases physically while **photon number** remains conserved.
+
+
+### 2. Multimode NumPy vs. Numba Backend Benchmark (13 Modes, 325 $S_{ijkl}$ Terms)
+
+Evaluates both the isolated nonlinear RHS kernel (`get_dA_dz_freq`: Kerr + Raman + Shock) and end-to-end propagation across all 6 solvers on a 13-mode fiber ($N = 4096$, $L = 2.0\text{ mm}$, $f_R = 0.18$, self-steepening enabled):
+
+```bash
+python -m gmmnlse.benchmarks.benchmark_rhs
+```
+
+- **Isolated RHS Kernel (`get_dA_dz_freq`)**:
+  - **NumPy**: `270.190 ms` | **Numba**: `78.823 ms` (**3.43× speedup**, relative error `2.263e-16`)
+- **Isolated Kerr Kernel (`compute_kerr`, $N = 8192$, 13 modes)**:
+  - **NumPy**: `34.471 ms` | **Numba**: `3.673 ms` (**9.38× speedup**, relative error `1.822e-16`)
+
+| Solver | NumPy (s) | Numba (s) | Speedup | NumPy vs. Numba Err | Photon Err (Numba) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **ssfm** | 37.634 | 39.671 | 0.95× | 0.000e+00 | 3.254e-14 |
+| **ssfm_adaptive** | 4.182 | 4.690 | 0.89× | 0.000e+00 | 3.795e-15 |
+| **rk4ip_fixed** | 35.110 | 30.231 | 1.16× | 0.000e+00 | 3.450e-16 |
+| **rk4ip_adaptive** | 5.040 | **3.877** | **1.30×** | **0.000e+00** | **1.150e-16** |
+| **mpa** | 101.552 | 98.246 | 1.03× | 0.000e+00 | 6.899e-16 |
+| **mpa_vectorized** | 122.046 | 87.832 | 1.39× | 0.000e+00 | 6.899e-16 |
 
 ---
 
@@ -138,6 +166,19 @@ Because broadband supercontinuum dynamics exhibit rapid carrier-envelope phase o
 - `temporal_centroid_error_fs(field_ref, field, dt)`: Power-weighted temporal center-of-mass shift (in fs) to verify Raman soliton deceleration.
 - `relative_energy_error(field_ref, field)`: Total pulse energy difference.
 - `photon_number_error(field_init, field_final, omegas, f0)`: Relative conservation of total photon number $\sum |A(\omega)|^2 / (\omega_0 + \omega)$, which remains invariant under stimulated Raman scattering.
+
+---
+
+## Running Tests & Benchmarks
+
+```bash
+# Run automated unit and solver verification suite
+pytest -v
+
+# Run individual performance benchmarks
+python -m gmmnlse.benchmarks.benchmark_kerr
+python -m gmmnlse.benchmarks.benchmark_rhs
+```
 
 ---
 

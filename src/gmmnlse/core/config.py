@@ -1,6 +1,11 @@
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
+
+DeviceType = Literal["cpu", "gpu"]
+ComputeBackend = Literal["numpy", "numba", "cupy"]
+FFTBackend = Literal["numpy", "scipy", "pyfftw", "cupy"]
 
 
 @dataclass
@@ -23,25 +28,31 @@ class Pulse:
 
 @dataclass
 class SimulationConfig:
+    # Required simulation parameters
     f0: float
     deltaZ: float
-
     save_period: float
 
+    # Physics & solver controls
+    solver: Literal["ssfm", "ssfm_adaptive", "rk4ip", "rk4ip_fixed", "mpa", "mpa_vectorized"] = "ssfm"
     sw: bool = True
-    verbose: bool = False
-    check_nan: bool = True
-
-    solver: str = "ssfm"
-    fft_backend: str = "numpy"
-    SK_factor: float = 1.0
-    gpu_yes: bool = False
     fr: float = 0.18
+    SK_factor: float = 1.0
 
+    # Unified execution & hardware configuration
+    device: DeviceType = "cpu"
+    backend: ComputeBackend = "numpy"       # Kerr / Raman kernel backend
+    fft_backend: FFTBackend = "numpy"
+
+    # Adaptive & MPA controls
     M: int = 8
     tol: float = 1e-4
     n_tot_min: int = 2
     n_tot_max: int = 10
+
+    # Diagnostics
+    verbose: bool = False
+    check_nan: bool = True
 
 
 @dataclass

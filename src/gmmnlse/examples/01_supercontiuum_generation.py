@@ -86,7 +86,8 @@ common_cfg = {
     "save_period": fiber_length / z_saves,
     "check_nan": True,
     "verbose": False,
-    "gpu_yes": False,
+    "device": "cpu",
+    "backend": "numpy",
     "fft_backend": "numpy",
     "SK_factor": 1.0,
 }

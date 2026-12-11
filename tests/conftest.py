@@ -48,7 +48,8 @@ def base_config(short_fiber):
         "save_period": short_fiber.L0 / 10,
         "check_nan": True,
         "verbose": False,
-        "gpu_yes": False,
+        "device": "cpu",
+        "backend": "numpy",
         "fft_backend": "numpy",
         "SK_factor": 1.0,
     }

@@ -1,17 +1,65 @@
+import importlib.util
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+if importlib.util.find_spec("numba") is not None:
+    from numba import njit, prange
+    NUMBA_AVAILABLE = True
+else:
+    NUMBA_AVAILABLE = False
 
-def compute_raman_sparse(fr, dt, fft, hrw, Vpl,
-                         SR_values, indices, A_t):
+
+@njit(parallel=True, fastmath=True, cache=True)
+def _raman_build_vpl_numba(A_t, SR_values,
+                           indices, num_modes):
+    """
+    Parallel sparse assembly of Vpl[t, m1, m2] = sum S_ijkl * A_k(t) * conj(A_l(t)).
+    Eliminates Python loops over `nz_idx` and temporary array allocations.
+    """
+    N = A_t.shape[0]
+    n_terms = SR_values.shape[0]
+    Vpl = np.zeros((N, num_modes, num_modes), dtype=np.complex128)
+
+    for t in prange(N):
+        for nz_idx in range(n_terms):
+            m1 = indices[0, nz_idx]
+            m2 = indices[1, nz_idx]
+            m3 = indices[2, nz_idx]
+            m4 = indices[3, nz_idx]
+
+            Vpl[t, m1, m2] += SR_values[nz_idx] * A_t[t, m3] * np.conj(A_t[t, m4])
+
+    return Vpl
+
+
+@njit(parallel=True, fastmath=True, cache=True)
+def _raman_contract_numba(Up, Vpl, A_t):
+    """
+    Parallel contraction Up[t, i] += sum_j Vpl[t, i, j] * A_t[t, j].
+    """
+    N, num_modes = A_t.shape
+    for t in prange(N):
+        for i in range(num_modes):
+            acc = 0.0 + 0.0j
+            for j in range(num_modes):
+                acc += Vpl[t, i, j] * A_t[t, j]
+            Up[t, i] += acc
+
+
+def compute_raman_sparse(fr, dt, fft, hrw,
+                         Vpl, SR_values, indices, A_t, backend="numpy"):
     """Compute sparse multimode Raman response tensor Vpl in the time domain."""
-    for nz_idx in range(len(SR_values)):
-        m1, m2, m3, m4 = indices[:, nz_idx]
-        Vpl[:, m1, m2] += (
-            SR_values[nz_idx]
-            * A_t[:, m3]
-            * np.conj(A_t[:, m4])
-        )
+    if backend == "numba" and NUMBA_AVAILABLE:
+        Vpl = _raman_build_vpl_numba(A_t, SR_values, indices, A_t.shape[1])
+    else:
+        for nz_idx in range(len(SR_values)):
+            m1, m2, m3, m4 = indices[:, nz_idx]
+            Vpl[:, m1, m2] += (
+                SR_values[nz_idx]
+                * A_t[:, m3]
+                * np.conj(A_t[:, m4])
+            )
 
     Vpl = (
         fr
@@ -24,16 +72,55 @@ def compute_raman_sparse(fr, dt, fft, hrw, Vpl,
     return Vpl
 
 
-def compute_raman_sparse_mpa(fr, dt, fft, hrw, Vpl,
-                             SR_values, indices, A_t):
+@njit(parallel=True, fastmath=True, cache=True)
+def _raman_build_vpl_mpa_numba(A_t, SR_values, indices, num_modes):
+    """
+    Parallel 3D sparse assembly of Vpl[t, m1, m2, q] = sum S_ijkl * A_k(t, q) * conj(A_l(t, q)).
+    """
+    N, _, Mz = A_t.shape
+    n_terms = SR_values.shape[0]
+    Vpl = np.zeros((N, num_modes, num_modes, Mz), dtype=np.complex128)
+
+    for t in prange(N):
+        for nz_idx in range(n_terms):
+            m1 = indices[0, nz_idx]
+            m2 = indices[1, nz_idx]
+            m3 = indices[2, nz_idx]
+            m4 = indices[3, nz_idx]
+            coeff = SR_values[nz_idx]
+
+            for q in range(Mz):
+                Vpl[t, m1, m2, q] += coeff * A_t[t, m3, q] * np.conj(A_t[t, m4, q])
+
+    return Vpl
+
+@njit(parallel=True, fastmath=True, cache=True)
+def _raman_contract_mpa_numba(Up, Vpl, A_t):
+    """
+    Parallel 3D contraction Up[t, i, q] += sum_j Vpl[t, i, j, q] * A_t[t, j, q].
+    """
+    N, num_modes, Mz = A_t.shape
+    for t in prange(N):
+        for q in range(Mz):
+            for i in range(num_modes):
+                acc = 0.0 + 0.0j
+                for j in range(num_modes):
+                    acc += Vpl[t, i, j, q] * A_t[t, j, q]
+                Up[t, i, q] += acc
+
+
+def compute_raman_sparse_mpa(fr, dt, fft, hrw, Vpl, SR_values, indices, A_t, backend="numpy"):
     """Compute batched 3D sparse multimode Raman response tensor Vpl for MPA."""
-    for nz_idx in range(len(SR_values)):
-        m1, m2, m3, m4 = indices[:, nz_idx]
-        Vpl[:, m1, m2, :] += (
-            SR_values[nz_idx]
-            * A_t[:, m3, :]
-            * np.conj(A_t[:, m4, :])
-        )
+    if backend == "numba" and NUMBA_AVAILABLE:
+        Vpl = _raman_build_vpl_mpa_numba(A_t, SR_values, indices, A_t.shape[1])
+    else:
+        for nz_idx in range(len(SR_values)):
+            m1, m2, m3, m4 = indices[:, nz_idx]
+            Vpl[:, m1, m2, :] += (
+                SR_values[nz_idx]
+                * A_t[:, m3, :]
+                * np.conj(A_t[:, m4, :])
+            )
 
     Vpl = (
         fr
