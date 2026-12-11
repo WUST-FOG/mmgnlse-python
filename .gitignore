@@ -1,4 +1,6 @@
 __pycache__/
+.idea/
+src/mmgnlse.egg-info/
 data/
 *.pyc
 *.m

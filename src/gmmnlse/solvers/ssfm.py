@@ -6,9 +6,9 @@ try:
 except ImportError:
     NUMBA_AVAILABLE = False
 
-from src.gmmnlse.core.fft_backend import _fft
-from src.gmmnlse.nonlinear.rhs import get_dA_dz
-from src.gmmnlse.nonlinear.shock import build_shock_prefactor
+from gmmnlse.core.fft_backend import _fft
+from gmmnlse.nonlinear.rhs import get_dA_dz
+from gmmnlse.nonlinear.shock import build_shock_prefactor
 
 
 def _get_cached_prefactor(sim, ctx):

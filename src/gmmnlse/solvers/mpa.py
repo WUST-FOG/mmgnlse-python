@@ -1,11 +1,11 @@
 import numpy as np
 
-from src.gmmnlse.core.fft_backend import _fft
-from src.gmmnlse.nonlinear.rhs import (
+from gmmnlse.core.fft_backend import _fft
+from gmmnlse.nonlinear.rhs import (
     get_dA_dz_freq,
     get_dA_dz_mpa_freq
 )
-from src.gmmnlse.nonlinear.shock import build_shock_prefactor
+from gmmnlse.nonlinear.shock import build_shock_prefactor
 
 
 def mpa_nrmse(current, previous):

@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mmgnlse"
+version = "0.1.0"
+description = "Generalized Multimode Nonlinear Schrödinger Equation (GMMNLSE) solver for broadband optical pulse propagation in fibers"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0" }
+authors = [
+    { name = "WUST-FOG" }
+]
+keywords = [
+    "nonlinear-optics",
+    "supercontinuum",
+    "fiber-optics",
+    "gmmnlse",
+    "split-step-fourier",
+    "rk4ip",
+    "solitons"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+dependencies = [
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
+    "matplotlib>=3.7.0",
+]
+
+[project.optional-dependencies]
+numba = [
+    "numba>=0.58.0",
+]
+fftw = [
+    "pyfftw>=0.13.0",
+]
+dev = [
+    "pytest>=7.4.0",
+    "ruff>=0.4.0",
+]
+all = [
+    "numba>=0.58.0",
+    "pyfftw>=0.13.0",
+    "pytest>=7.4.0",
+    "ruff>=0.4.0",
+]
+
+[project.urls]
+Repository = "https://github.com/WUST-FOG/mmgnlse-python"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["gmmnlse*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"

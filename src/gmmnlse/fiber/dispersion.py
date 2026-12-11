@@ -1,7 +1,7 @@
 import numpy as np
 import scipy
 
-from src.gmmnlse.core.constants import c
+from gmmnlse.core.constants import c
 
 
 def calculate_beta(N, num_modes, w0, neff, lambdas, omegas):

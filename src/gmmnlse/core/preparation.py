@@ -1,15 +1,15 @@
 import numpy as np
 
-from src.gmmnlse.core.constants import c
-from src.gmmnlse.core.config import (
+from gmmnlse.core.constants import c
+from gmmnlse.core.config import (
     MPAOperators,
     ModeInfo,
 )
-from src.gmmnlse.fiber.dispersion import (
+from gmmnlse.fiber.dispersion import (
     calculate_beta,
     extrapolate_loss,
 )
-from src.gmmnlse.nonlinear.raman import (
+from gmmnlse.nonlinear.raman import (
     raman_holltrell,
 )
 

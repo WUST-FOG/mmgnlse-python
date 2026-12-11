@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.gmmnlse.core.config import Pulse
+from gmmnlse.core.config import Pulse
 
 
 def build_pulse(shape, peak_power, tfwhm, time_window,

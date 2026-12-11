@@ -2,11 +2,11 @@ import time
 import sys
 import numpy as np
 
-from src.gmmnlse.core.config import (
+from gmmnlse.core.config import (
     PropagationContext,
 )
 
-from src.gmmnlse.core.preparation import (
+from gmmnlse.core.preparation import (
     build_mode_info,
     build_frequency_grid,
     build_nonlinearity,
@@ -15,17 +15,17 @@ from src.gmmnlse.core.preparation import (
     build_raman,
 )
 
-from src.gmmnlse.solvers.ssfm import (
+from gmmnlse.solvers.ssfm import (
     ssfm_step,
     ssfm_adaptive_macro_step
 )
 
-from src.gmmnlse.solvers.rk4ip import (
+from gmmnlse.solvers.rk4ip import (
     rk4ip_adaptive_step,
     rk4ip_step
 )
 
-from src.gmmnlse.solvers.mpa import (
+from gmmnlse.solvers.mpa import (
     mpa_step,
     mpa_step_vectorized,
 )

@@ -3,10 +3,10 @@ import math
 import numpy as np
 from matplotlib import pyplot as plt
 
-from src.gmmnlse.core.mmgnlse import MMGNLSE
-from src.gmmnlse.core.config import SimulationConfig
-from src.gmmnlse.core.constants import c
-from src.gmmnlse.core.metrics import (
+from gmmnlse.core.mmgnlse import MMGNLSE
+from gmmnlse.core.config import SimulationConfig
+from gmmnlse.core.constants import c
+from gmmnlse.core.metrics import (
     relative_field_error,
     relative_energy_error,
     relative_spectrum_error,
@@ -14,8 +14,8 @@ from src.gmmnlse.core.metrics import (
     temporal_centroid_error_fs,
     photon_number_error,
 )
-from src.gmmnlse.fiber.synthetic import make_synthetic_fiber
-from src.gmmnlse.fiber.pulse import build_pulse
+from gmmnlse.fiber.synthetic import make_synthetic_fiber
+from gmmnlse.fiber.pulse import build_pulse
 
 
 # Numerical & Physical Parameters (Dudley et al., RMP 2006)

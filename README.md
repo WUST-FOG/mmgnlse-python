@@ -79,7 +79,11 @@ src/gmmnlse
 ```bash
 git clone https://github.com/WUST-FOG/mmgnlse-python
 cd mmgnlse-python
-pip install -r requirements.txt
+
+# Install the package in editable mode with dev tools
+#pip install -e ".[dev]"
+# or without
+pip install -e .
 ```
 
 ---
@@ -143,3 +147,8 @@ Because broadband supercontinuum dynamics exhibit rapid carrier-envelope phase o
 - J. Hult, *"A fourth-order Runge–Kutta in the interaction picture method for simulating supercontinuum generation in optical fibers,"* J. Lightwave Technol. **25**, 3770-3775 (2007).
 - L. G. Wright et al., *"Multimode nonlinear fiber optics: massively parallel numerical solver, tutorial, and outlook,"* IEEE J. Sel. Top. Quantum Electron. **24**, 1-16 (2018).
 - Y.-H. Chen et al., [*MMTools* (Cornell Wise Lab)](https://github.com/AaHaHaa/MMTools/tree/main), for interaction-picture adaptive stepping and broadband numerical schemes.
+
+---
+
+## License
+[MIT](https://choosealicense.com/licenses/mit/)
