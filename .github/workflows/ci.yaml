@@ -31,7 +31,7 @@ jobs:
       - name: Install package and dev dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[numba,dev]"
+          pip install -e ".[all]"
 
       - name: Lint with Ruff
         run: ruff check src tests

@@ -45,6 +45,14 @@ class SimulationConfig:
 
 
 @dataclass
+class ModeInfo:
+
+    nonzero_midx1234s: np.ndarray
+    SR: np.ndarray
+    SR_full: np.ndarray
+
+
+@dataclass
 class PropagationContext:
 
     omegas: np.ndarray
@@ -52,14 +60,6 @@ class PropagationContext:
     mode_info: ModeInfo
     hrw: np.ndarray
     D: object
-
-
-@dataclass
-class ModeInfo:
-
-    nonzero_midx1234s: np.ndarray
-    SR: np.ndarray
-    SR_full: np.ndarray
 
 
 @dataclass
