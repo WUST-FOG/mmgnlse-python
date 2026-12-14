@@ -1,6 +1,5 @@
 import numpy as np
 
-from gmmnlse.core.fft_backend import _fft
 from gmmnlse.nonlinear.rhs import get_dA_dz_freq, get_dA_dz_mpa_freq
 from gmmnlse.nonlinear.shock import build_shock_prefactor
 
@@ -61,7 +60,7 @@ def _get_scaled_operators(sim, ctx, depth):
 def _run_mpa_single(A0, dt, sim, ctx,
                     vectorized=False, depth=0):
     """Run one MPA macro-step at recursion `depth` (step scale = 0.5**depth)."""
-    fft = _fft(sim)
+    fft = ctx.fft
     M = sim.M
     scale = 0.5 ** depth
     dz = sim.deltaZ * scale
@@ -79,10 +78,10 @@ def _run_mpa_single(A0, dt, sim, ctx,
     A_t0 = fft.fft(psi[:, :, 0] * D_pos[:, :, 0], axis=0)
     if vectorized:
         rhs0 = get_dA_dz_mpa_freq(
-            A_t0[:, :, None], dt, sim, ctx.mode_info, ctx.hrw, prefactor
+            A_t0[:, :, None], dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft
         )[:, :, 0]
     else:
-        rhs0 = get_dA_dz_freq(A_t0, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
+        rhs0 = get_dA_dz_freq(A_t0, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
     Up[:, :, 0] = dz * rhs0 * D_neg[:, :, 0]
 
     converged = False
@@ -96,13 +95,13 @@ def _run_mpa_single(A0, dt, sim, ctx,
 
         if vectorized:
             rhs_active = get_dA_dz_mpa_freq(
-                A_t_active, dt, sim, ctx.mode_info, ctx.hrw, prefactor
+                A_t_active, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft
             )
             Up[:, :, 1:] = dz * rhs_active * D_neg[:, :, 1:]
         else:
             for q in range(1, M + 1):
                 rhs_q = get_dA_dz_freq(
-                    A_t_active[:, :, q - 1], dt, sim, ctx.mode_info, ctx.hrw, prefactor
+                    A_t_active[:, :, q - 1], dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft
                 )
                 Up[:, :, q] = dz * rhs_q * D_neg[:, :, q]
 

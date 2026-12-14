@@ -63,16 +63,16 @@ def benchmark_rhs_kernel(fiber, pulse, f0_thz, n_runs=25):
     prefactor = build_shock_prefactor(1.0, sim_numpy, omegas)
 
     # Warm-up Numba JIT compilation
-    _ = get_dA_dz_freq(pulse.fields, pulse.dt, sim_numba, mode_info, hrw, prefactor)
+    _ = get_dA_dz_freq(pulse.fields, pulse.dt, sim_numba, mode_info, hrw, prefactor, fft=np.fft)
 
     times_np, times_nb = [], []
     for _ in range(n_runs):
         t0 = time.perf_counter()
-        rhs_np = get_dA_dz_freq(pulse.fields, pulse.dt, sim_numpy, mode_info, hrw, prefactor)
+        rhs_np = get_dA_dz_freq(pulse.fields, pulse.dt, sim_numpy, mode_info, hrw, prefactor, fft=np.fft)
         times_np.append(time.perf_counter() - t0)
 
         t0 = time.perf_counter()
-        rhs_nb = get_dA_dz_freq(pulse.fields, pulse.dt, sim_numba, mode_info, hrw, prefactor)
+        rhs_nb = get_dA_dz_freq(pulse.fields, pulse.dt, sim_numba, mode_info, hrw, prefactor, fft=np.fft)
         times_nb.append(time.perf_counter() - t0)
 
     t_np = float(np.mean(times_np))

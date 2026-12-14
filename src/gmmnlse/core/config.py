@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 
@@ -75,6 +75,7 @@ class PropagationContext:
     mode_info: ModeInfo
     hrw: np.ndarray
     D: object
+    fft: Any = None
 
 
 @dataclass

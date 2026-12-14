@@ -1,6 +1,6 @@
 import numpy as np
 
-from gmmnlse.core.fft_backend import _fft
+#from gmmnlse.core.fft_backend import _fft
 from gmmnlse.nonlinear.kerr import compute_kerr
 from gmmnlse.nonlinear.raman import (
     NUMBA_AVAILABLE,
@@ -19,12 +19,11 @@ def get_dA_dz(
     mode_info,
     hrw,
     prefactor,
+    fft=None,
 ):
     """
     Nonlinear RHS.
     """
-
-    fft = _fft(sim)
     N, num_modes = A_t.shape
     fr = sim.fr
 
@@ -65,9 +64,9 @@ def get_dA_dz_mpa(
     mode_info,
     hrw,
     prefactor,
+    fft=None,
 ):
     N, num_modes, Mz = A_t.shape
-    fft = _fft(sim)
     fr = sim.fr
 
     # Kerr
@@ -127,23 +126,23 @@ def _build_nonlinear_polarization(A_t, dt, sim, mode_info, hrw, fft):
 
 
 
-def get_dA_dz_freq(A_t, dt, sim, mode_info, hrw, prefactor):
+def get_dA_dz_freq(A_t, dt, sim, mode_info, hrw,
+                   prefactor, fft=None):
     """
     Evaluate nonlinear RHS directly in the FREQUENCY domain:
     dA_NL(w)/dz = prefactor(w) * IFFT(P_NL(t)),
     avoiding the redundant FFT -> IFFT round-trip in RK4IP and MPA.
     """
-    fft = _fft(sim)
     Up = _build_nonlinear_polarization(A_t, dt, sim, mode_info, hrw, fft)
     return prefactor[:, None] * fft.ifft(Up, axis=0)
 
 
-def get_dA_dz_mpa_freq(A_t, dt, sim, mode_info, hrw, prefactor):
+def get_dA_dz_mpa_freq(A_t, dt, sim, mode_info, hrw,
+                       prefactor, fft=None):
     """
     Evaluate batched 3D nonlinear RHS directly in the FREQUENCY domain for MPA.
     """
     N, num_modes, Mz = A_t.shape
-    fft = _fft(sim)
     fr = sim.fr
     backend = getattr(sim, "backend", "numpy")
 

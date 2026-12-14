@@ -5,7 +5,7 @@ import numpy as np
 NUMBA_AVAILABLE = importlib.util.find_spec("numba") is not None
 
 
-from gmmnlse.core.fft_backend import _fft
+#from gmmnlse.core.fft_backend import _fft
 from gmmnlse.nonlinear.rhs import get_dA_dz
 from gmmnlse.nonlinear.shock import build_shock_prefactor
 
@@ -18,31 +18,31 @@ def _get_cached_prefactor(sim, ctx):
     return prefactor
 
 
-def _ssfm_single(A0, dt, dz, exp_half_D, sim, ctx, prefactor, fft):
+def _ssfm_single(A0, dt, dz, exp_half_D, sim, ctx, prefactor, fft=None):
     """Execute a single symmetric RK4-SSFM step of length `dz`."""
     A_t = fft.fft(A0 * exp_half_D, axis=0)
 
-    k1 = dz * get_dA_dz(A_t, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
-    k2 = dz * get_dA_dz(A_t + 0.5 * k1, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
-    k3 = dz * get_dA_dz(A_t + 0.5 * k2, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
-    k4 = dz * get_dA_dz(A_t + k3, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
+    k1 = dz * get_dA_dz(A_t, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
+    k2 = dz * get_dA_dz(A_t + 0.5 * k1, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
+    k3 = dz * get_dA_dz(A_t + 0.5 * k2, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
+    k4 = dz * get_dA_dz(A_t + k3, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
 
     A_t_new = A_t + (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
     A_w = fft.ifft(A_t_new, axis=0)
     return A_w * exp_half_D
 
 
-def _ssfm_rk4_embedded(A0, dt, dz, exp_half_D, sim, ctx, prefactor, fft):
+def _ssfm_rk4_embedded(A0, dt, dz, exp_half_D, sim, ctx, prefactor, fft=None):
     """
     Single symmetric RK4-SSFM step with zero-cost embedded 3rd-order error estimate.
     Uses only 4 RHS evaluations total.
     """
     A_t = fft.fft(A0 * exp_half_D, axis=0)
 
-    k1 = dz * get_dA_dz(A_t, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
-    k2 = dz * get_dA_dz(A_t + 0.5 * k1, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
-    k3 = dz * get_dA_dz(A_t + 0.5 * k2, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
-    k4 = dz * get_dA_dz(A_t + k3, dt, sim, ctx.mode_info, ctx.hrw, prefactor)
+    k1 = dz * get_dA_dz(A_t, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
+    k2 = dz * get_dA_dz(A_t + 0.5 * k1, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
+    k3 = dz * get_dA_dz(A_t + 0.5 * k2, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
+    k4 = dz * get_dA_dz(A_t + k3, dt, sim, ctx.mode_info, ctx.hrw, prefactor, fft)
 
     A_t_new = A_t + (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
 
@@ -61,7 +61,7 @@ def _ssfm_rk4_embedded(A0, dt, dz, exp_half_D, sim, ctx, prefactor, fft):
 
 def ssfm_step(A0, dt, sim, ctx):
     """Fixed-step symmetrized split-step Fourier method with RK4."""
-    fft = _fft(sim)
+    fft = ctx.fft
     prefactor = _get_cached_prefactor(sim, ctx)
 
     exp_D = getattr(ctx, "_ssfm_exp_D", None)
@@ -80,12 +80,13 @@ def ssfm_step(A0, dt, sim, ctx):
 
 
 def ssfm_adaptive_step(A0, dt, dz, sim, ctx,
-                       tol=1e-4, dz_min=1e-7, dz_max=7.5e-4):
+                       tol=1e-4, dz_min=1e-7, dz_max=7.5e-4,
+                       fft=None):
     """
     Single adaptive RK4(3)-SSFM step (4 RHS evaluations total).
     Returns (accepted, A_next, dz_used, dz_next).
     """
-    fft = _fft(sim)
+    fft = ctx.fft
     prefactor = _get_cached_prefactor(sim, ctx)
 
     # ctx.D = D_op * sim.deltaZ / 2 -> cache D_op / 2 on ctx

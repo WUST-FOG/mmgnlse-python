@@ -6,6 +6,7 @@ import numpy as np
 from gmmnlse.core.config import (
     PropagationContext,
 )
+from gmmnlse.core.fft_backend import _fft
 from gmmnlse.core.preparation import (
     build_dispersion,
     build_frequency_grid,
@@ -101,6 +102,7 @@ class MMGNLSE:
                     / 2
             )
 
+        fft = _fft(self.config)
         self.ctx = (
             PropagationContext(
                 omegas=omegas,
@@ -108,6 +110,7 @@ class MMGNLSE:
                 mode_info=mode_info,
                 hrw=hrw,
                 D=D,
+                fft=fft,
             )
         )
 
@@ -174,7 +177,7 @@ class MMGNLSE:
 
     def run(self):
 
-        current = np.fft.ifft(
+        current = self.ctx.fft.ifft(
             self.pulse.fields,
             axis=0,
         )
@@ -251,7 +254,7 @@ class MMGNLSE:
 
             if current_save < save_points and ((ii + 1) % save_freq) == 0:
 
-                field_out_ii = np.fft.fft(
+                field_out_ii = self.ctx.fft.fft(
                     current,
                     axis=0,
                 )
