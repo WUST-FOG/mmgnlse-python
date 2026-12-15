@@ -4,8 +4,21 @@ from gmmnlse.nonlinear.rhs import get_dA_dz_freq, get_dA_dz_mpa_freq
 from gmmnlse.nonlinear.shock import build_shock_prefactor
 
 
+def _is_torch(x):
+    return not isinstance(x, np.ndarray) and hasattr(x, "device")
+
+
 def mpa_nrmse(current, previous):
-    """Normalized RMSE across active modes."""
+    """Normalized RMSE across active modes (NumPy & PyTorch compatible)."""
+    if _is_torch(current):
+        import torch
+        diff_sq = torch.mean(torch.abs(current - previous) ** 2, dim=0)
+        denom = torch.max(torch.abs(current), dim=0).values
+        valid = denom > 1e-12 * torch.max(denom)
+        if not torch.any(valid):
+            return 0.0
+        return float(torch.mean(torch.sqrt(diff_sq[valid]) / denom[valid]).item())
+
     diff_sq = np.mean(np.abs(current - previous) ** 2, axis=0)
     denom = np.max(np.abs(current), axis=0)
     valid = denom > 1e-12 * np.max(denom)
@@ -40,17 +53,28 @@ def _get_scaled_operators(sim, ctx, depth):
 
     scale = 0.5 ** depth
     D_op = getattr(ctx.D, "D_op", None)
+    is_torch = _is_torch(ctx.D.D_pos)
 
-    if D_op is not None:
-        q = np.arange(sim.M + 1, dtype=np.float64)[None, None, :]
-        Dz = D_op[:, :, None] * (sim.deltaZ * scale) * q
-        ops = (np.exp(Dz), np.exp(-Dz))
+    if is_torch:
+        import torch
+        dev = ctx.D.D_pos.device
+        rdtype = torch.float32 if dev.type == "mps" else torch.float64
+        q = torch.arange(sim.M + 1, dtype=rdtype, device=dev)[None, None, :]
+        if D_op is not None:
+            Dz = D_op[:, :, None] * (sim.deltaZ * scale) * q
+        else:
+            d1 = ctx.D.D_pos[:, :, 1]
+            log_d1 = torch.log(torch.abs(d1)) + 1j * torch.angle(d1)
+            Dz = log_d1[:, :, None] * scale * q
+        ops = (torch.exp(Dz), torch.exp(-Dz))
     else:
-        # Recover exact phase/attenuation per sub-step without dividing by D_op
-        # D_pos[:, :, 1] = exp(D_op * deltaZ)
-        log_d1 = np.log(np.abs(ctx.D.D_pos[:, :, 1])) + 1j * np.angle(ctx.D.D_pos[:, :, 1])
         q = np.arange(sim.M + 1, dtype=np.float64)[None, None, :]
-        Dz = log_d1[:, :, None] * scale * q
+        if D_op is not None:
+            Dz = D_op[:, :, None] * (sim.deltaZ * scale) * q
+        else:
+            d1 = ctx.D.D_pos[:, :, 1]
+            log_d1 = np.log(np.abs(d1)) + 1j * np.angle(d1)
+            Dz = log_d1[:, :, None] * scale * q
         ops = (np.exp(Dz), np.exp(-Dz))
 
     cache[depth] = ops
@@ -67,14 +91,20 @@ def _run_mpa_single(A0, dt, sim, ctx,
     prefactor = _get_cached_prefactor(sim, ctx)
     D_pos, D_neg = _get_scaled_operators(sim, ctx, depth)
 
-    # Full Picard on unsplit steps (fastest); under-relax on subdivided stiff steps
     relax = 1.0 if depth == 0 else 0.7
-    max_A0 = max(np.max(np.abs(A0)), 1e-30)
+    is_torch = _is_torch(A0)
+
+    if is_torch:
+        import torch
+        max_A0 = max(float(torch.max(torch.abs(A0)).item()), 1e-30)
+        psi = A0.unsqueeze(-1).repeat(1, 1, M + 1)
+        Up = torch.zeros_like(psi)
+    else:
+        max_A0 = max(float(np.max(np.abs(A0))), 1e-30)
+        psi = np.repeat(A0[:, :, None], M + 1, axis=2)
+        Up = np.zeros_like(psi)
 
     # Precompute q = 0 slice ONCE (psi[:, :, 0] == A0 is invariant across iterations)
-    psi = np.repeat(A0[:, :, None], M + 1, axis=2)
-    Up = np.zeros_like(psi)
-
     A_t0 = fft.fft(psi[:, :, 0] * D_pos[:, :, 0], axis=0)
     if vectorized:
         rhs0 = get_dA_dz_mpa_freq(
@@ -89,7 +119,6 @@ def _run_mpa_single(A0, dt, sim, ctx,
     prev_nrmse = np.inf
 
     for iteration in range(sim.n_tot_max):
-        # Evaluate only slices q = 1 .. M
         A_w_active = psi[:, :, 1:] * D_pos[:, :, 1:]
         A_t_active = fft.fft(A_w_active, axis=0)
 
@@ -105,19 +134,27 @@ def _run_mpa_single(A0, dt, sim, ctx,
                 )
                 Up[:, :, q] = dz * rhs_q * D_neg[:, :, q]
 
-        last_right = psi[:, :, M].copy()
+        if is_torch:
+            last_right = psi[:, :, M].clone()
+            cum_interior = torch.cumsum(Up[:, :, 1:-1], dim=2)
+            trap = torch.empty_like(A_w_active)
+            trap[:, :, 0] = 0.5 * (Up[:, :, 0] + Up[:, :, 1])
+            if M > 1:
+                trap[:, :, 1:] = 0.5 * Up[:, :, 0:1] + cum_interior + 0.5 * Up[:, :, 2:]
 
-        # Vectorized trapezoidal integration across q = 1 .. M
-        cum_interior = np.cumsum(Up[:, :, 1:-1], axis=2)
-        trap = np.empty_like(A_w_active)
-        trap[:, :, 0] = 0.5 * (Up[:, :, 0] + Up[:, :, 1])
-        if M > 1:
-            trap[:, :, 1:] = 0.5 * Up[:, :, 0:1] + cum_interior + 0.5 * Up[:, :, 2:]
+            psi_new = A0.unsqueeze(-1) + trap
+            max_amp = float(torch.max(torch.abs(psi_new)).item())
+        else:
+            last_right = psi[:, :, M].copy()
+            cum_interior = np.cumsum(Up[:, :, 1:-1], axis=2)
+            trap = np.empty_like(A_w_active)
+            trap[:, :, 0] = 0.5 * (Up[:, :, 0] + Up[:, :, 1])
+            if M > 1:
+                trap[:, :, 1:] = 0.5 * Up[:, :, 0:1] + cum_interior + 0.5 * Up[:, :, 2:]
 
-        psi_new = A0[:, :, None] + trap
+            psi_new = A0[:, :, None] + trap
+            max_amp = float(np.max(np.abs(psi_new)))
 
-        # Abort early before updating psi if field amplitude is blowing up
-        max_amp = np.max(np.abs(psi_new))
         if not np.isfinite(max_amp) or max_amp > 1e3 * max_A0:
             break
 
@@ -128,7 +165,6 @@ def _run_mpa_single(A0, dt, sim, ctx,
         if sim.verbose:
             print(f"MPA (depth={depth}) iter {iteration + 1} NRMSE={nrmse:.3e}")
 
-        # Abort early if error is diverging so step-halving triggers immediately
         if not np.isfinite(nrmse) or (iteration >= 1 and nrmse > 2.5 * prev_nrmse and nrmse > sim.tol):
             break
 
@@ -143,8 +179,7 @@ def _run_mpa_single(A0, dt, sim, ctx,
     return converged, iters_used, A_final
 
 
-def _mpa_adaptive(A0, dt, sim, ctx,
-                  vectorized=False, depth=0, max_depth=6):
+def _mpa_adaptive(A0, dt, sim, ctx, vectorized=False, depth=0, max_depth=6):
     """Recursively halve macro-step whenever fixed-point iteration fails to converge."""
     converged, iters, A_final = _run_mpa_single(
         A0, dt, sim, ctx, vectorized=vectorized, depth=depth
@@ -153,7 +188,6 @@ def _mpa_adaptive(A0, dt, sim, ctx,
     if converged or depth >= max_depth:
         return iters, A_final
 
-    # Subdivide into two half-steps
     it1, A_mid = _mpa_adaptive(
         A0, dt, sim, ctx, vectorized=vectorized, depth=depth + 1, max_depth=max_depth
     )

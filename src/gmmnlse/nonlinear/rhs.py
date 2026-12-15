@@ -1,15 +1,18 @@
 import numpy as np
 
-#from gmmnlse.core.fft_backend import _fft
 from gmmnlse.nonlinear.kerr import compute_kerr
 from gmmnlse.nonlinear.raman import (
     NUMBA_AVAILABLE,
+    TORCH_AVAILABLE,
     _raman_contract_mpa_numba,
     _raman_contract_numba,
     compute_raman_sparse,
     compute_raman_sparse_mpa,
 )
 from gmmnlse.nonlinear.shock import apply_self_steepening
+
+if TORCH_AVAILABLE:
+    import torch
 
 
 def get_dA_dz(
@@ -48,7 +51,7 @@ def get_dA_dz(
 
         Vpl = compute_raman_sparse(fr, dt, fft,
                                    hrw, Vpl, SR_values,
-                                   indices, A_t)
+                                   indices, A_t, sim.backend)
 
         # final Raman sum
         Up += (Vpl @ A_t[:, :, None])[:, :, 0]
@@ -86,10 +89,14 @@ def get_dA_dz_mpa(
         SR_values = mode_info.SR
 
         indices = mode_info.nonzero_midx1234s
-
-        Vpl = compute_raman_sparse_mpa(fr, dt, fft,
-                                       hrw, Vpl, SR_values,
-                                       indices, A_t)
+        if sim.solver.endswith('vectorized'):
+            Vpl = compute_raman_sparse_mpa(fr, dt, fft,
+                                           hrw, Vpl, A_t,
+                                           mode_info.SR_full, backend=sim.backend)
+        else:
+            Vpl = compute_raman_sparse_mpa(fr, dt, fft,
+                                           hrw, Vpl, A_t,
+                                           SR_values, indices, sim.backend)
 
         # final Raman sum
         Up += np.matmul(
@@ -110,7 +117,12 @@ def _build_nonlinear_polarization(A_t, dt, sim, mode_info, hrw, fft):
     Up = compute_kerr(A_t, sim, mode_info)
 
     if fr > 0:
-        if backend == "numba" and NUMBA_AVAILABLE:
+        if backend == "torch" and TORCH_AVAILABLE:
+            Vpl = compute_raman_sparse(
+                fr, dt, fft, hrw, None, mode_info.SR, mode_info.nonzero_midx1234s, A_t, backend="torch"
+            )
+            Up = Up + torch.bmm(Vpl, A_t.unsqueeze(-1)).squeeze(-1)
+        elif backend == "numba" and NUMBA_AVAILABLE:
             Vpl = compute_raman_sparse(
                 fr, dt, fft, hrw, None, mode_info.SR, mode_info.nonzero_midx1234s, A_t, backend="numba"
             )
@@ -149,15 +161,28 @@ def get_dA_dz_mpa_freq(A_t, dt, sim, mode_info, hrw,
     Up = compute_kerr(A_t, sim, mode_info)
 
     if fr > 0:
-        if backend == "numba" and NUMBA_AVAILABLE:
+        if backend == "torch" and TORCH_AVAILABLE:
+            if sim.solver.endswith('vectorized'):
+                Vpl = compute_raman_sparse_mpa(
+                    fr, dt, fft, hrw, None, A_t, mode_info.SR_full, backend="torch"
+                )
+            else:
+                Vpl = compute_raman_sparse_mpa(
+                    fr, dt, fft, hrw, None, A_t, mode_info.SR, mode_info.nonzero_midx1234s, backend="torch"
+                )
+            # Vpl: (N, M, M, Mz), A_t: (N, M, Mz) -> batched matmul over (N, Mz)
+            Vpl_perm = Vpl.permute(0, 3, 1, 2)  # (N, Mz, M, M)
+            At_perm = A_t.permute(0, 2, 1).unsqueeze(-1)  # (N, Mz, M, 1)
+            Up = Up + torch.matmul(Vpl_perm, At_perm).squeeze(-1).permute(0, 2, 1)
+        elif backend == "numba" and NUMBA_AVAILABLE:
             Vpl = compute_raman_sparse_mpa(
-                fr, dt, fft, hrw, None, mode_info.SR, mode_info.nonzero_midx1234s, A_t, backend="numba"
+                fr, dt, fft, hrw, None, A_t, mode_info.SR, mode_info.nonzero_midx1234s, backend="numba"
             )
             _raman_contract_mpa_numba(Up, Vpl, A_t)
         else:
             Vpl = np.zeros((N, num_modes, num_modes, Mz), dtype=np.complex128)
             Vpl = compute_raman_sparse_mpa(
-                fr, dt, fft, hrw, Vpl, mode_info.SR, mode_info.nonzero_midx1234s, A_t, backend="numpy"
+                fr, dt, fft, hrw, Vpl, A_t, mode_info.SR, mode_info.nonzero_midx1234s, backend="numpy"
             )
             Up += np.matmul(
                 Vpl.transpose(0, 3, 1, 2),

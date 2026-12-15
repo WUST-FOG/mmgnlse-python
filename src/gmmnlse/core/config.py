@@ -54,6 +54,10 @@ class SimulationConfig:
     n_tot_min: int = 2
     n_tot_max: int = 10
 
+    # Adaptive step
+    dz_min: float = 1e-7
+    dz_max: float= None
+
     # Diagnostics
     verbose: bool = False
     check_nan: bool = True

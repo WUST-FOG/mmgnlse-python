@@ -3,9 +3,7 @@ import time
 
 import numpy as np
 
-from gmmnlse.core.config import (
-    PropagationContext,
-)
+from gmmnlse.core.config import ModeInfo, PropagationContext
 from gmmnlse.core.fft_backend import _fft
 from gmmnlse.core.preparation import (
     build_dispersion,
@@ -40,60 +38,37 @@ class MMGNLSE:
 
     def _prepare(self):
 
-        N, num_modes = (
-            self.pulse.fields.shape
-        )
+        self.N, self.num_modes = self.pulse.fields.shape
 
-        self.N = N
-        self.num_modes = num_modes
+        mode_info = build_mode_info(self.fiber)
 
-        mode_info = build_mode_info(
-            self.fiber
-        )
+        omegas = build_frequency_grid(self.pulse, self.N)
 
-        omegas = (
-            build_frequency_grid(
-                self.pulse,
-                N,
-            )
-        )
-
-        nonlin_const = (
-            build_nonlinearity(
-                self.fiber,
-                self.config,
-            )
-        )
+        nonlin_const = build_nonlinearity(self.fiber, self.config)
 
         D_op = build_dispersion(
             self.fiber,
             self.config,
-            N,
-            num_modes,
+            self.N,
+            self.num_modes,
             omegas,
         )
 
         fr, hrw = build_raman(
             self.pulse,
-            N,
+            self.N,
             raman_model=getattr(self.config, "raman_model", "blowwood"),
             fr_override=self.config.fr,
         )
 
         self.config.fr = fr
 
-        if (
-                self.config.solver
-                in (
-                "mpa",
-                "mpa_vectorized",
-        )
-        ):
+        if self.config.solver.startswith("mpa"):
             D = build_mpa_operators(
                 D_op,
                 self.config,
-                N,
-                num_modes,
+                self.N,
+                self.num_modes,
             )
         else:
             D = (
@@ -101,6 +76,38 @@ class MMGNLSE:
                     * self.config.deltaZ
                     / 2
             )
+
+        if self.config.backend == "torch":
+            import torch
+
+            from gmmnlse.core.config import MPAOperators
+            from gmmnlse.core.fft_backend import get_torch_device
+
+            device = get_torch_device(getattr(self.config, "device", None))
+            use_single = (device.type == "mps") or (getattr(self.config, "precision", "double") == "single")
+            cdtype = torch.complex64 if use_single else torch.complex128
+            rdtype = torch.float32 if use_single else torch.float64
+
+            if isinstance(D, MPAOperators):
+                D = MPAOperators(
+                    D_pos=torch.as_tensor(D.D_pos, dtype=cdtype, device=device),
+                    D_neg=torch.as_tensor(D.D_neg, dtype=cdtype, device=device),
+                    **({"D_op": torch.as_tensor(D.D_op, dtype=cdtype, device=device)} if hasattr(D,
+                                                                                "D_op") and D.D_op is not None else {}),
+                )
+            else:
+                D = torch.as_tensor(D, dtype=cdtype, device=device)
+
+            hrw = torch.as_tensor(hrw, dtype=cdtype, device=device)
+            omegas = torch.as_tensor(omegas, dtype=rdtype, device=device)
+            mode_info = ModeInfo(
+                SR=torch.as_tensor(mode_info.SR, dtype=rdtype, device=device),
+                SR_full=torch.as_tensor(mode_info.SR_full, dtype=rdtype, device=device),
+                nonzero_midx1234s=torch.as_tensor(mode_info.nonzero_midx1234s, dtype=torch.long, device=device),
+            )
+            self._torch_device = device
+            self._torch_cdtype = cdtype
+
 
         fft = _fft(self.config)
         self.ctx = (
@@ -114,14 +121,9 @@ class MMGNLSE:
             )
         )
 
-    def _perform_step(
-            self,
-            field,
-    ):
+    def _perform_step(self, field):
 
-        solver = (
-            self.config.solver
-        )
+        solver = self.config.solver
 
         if solver == "ssfm":
             return ssfm_step(
@@ -177,10 +179,17 @@ class MMGNLSE:
 
     def run(self):
 
-        current = self.ctx.fft.ifft(
-            self.pulse.fields,
-            axis=0,
-        )
+        if self.config.backend == "torch":
+            import torch
+            pulse_gpu = torch.as_tensor(self.pulse.fields,
+                                        dtype=self._torch_cdtype,
+                                        device=self._torch_device)
+            current = self.ctx.fft.ifft(pulse_gpu,
+                                        axis=0)
+        else:
+            current = self.ctx.fft.ifft(self.pulse.fields,
+                                        axis=0)
+
 
         if self.config.solver.startswith("mpa"):
 
@@ -195,16 +204,19 @@ class MMGNLSE:
                 self.config.deltaZ
             )
 
-        n_steps = int(
-            round(
-                self.fiber.L0
-                / step_size
-            )
-        )
-
+        n_steps = int(round(self.fiber.L0 / step_size))
         n_saves = self.fiber.L0 / self.config.save_period
         save_points = round(n_saves) + 1
         save_freq = round(n_steps / n_saves)  # Number of large steps per save
+
+        if n_steps < round(n_saves):
+            raise ValueError(
+                f"Macro step_size ({step_size:.3e} m) cannot exceed "
+                f"save_period ({self.config.save_period:.3e} m). "
+                f"For MPA, set deltaZ <= save_period / M."
+            )
+
+        save_freq = max(1, round(n_steps / n_saves))
 
         field_out = np.zeros(
             (
@@ -246,9 +258,12 @@ class MMGNLSE:
                 )
 
             # Check for any NaN elements, if desired
-            if self.config.check_nan and np.sum(np.isnan(current)):
-                sys.exit('NaN field encountered, aborting')
-
+            if self.config.check_nan:
+                if self.config.backend == "torch":
+                    if torch.isnan(current).any():
+                        sys.exit('NaN field encountered, aborting')
+                elif np.isnan(current).any():
+                    sys.exit('NaN field encountered, aborting')
             # If it's time to save, get the result from the GPU if needed,
             # transform to the time domain, and save it
 
@@ -258,6 +273,8 @@ class MMGNLSE:
                     current,
                     axis=0,
                 )
+                if self.config.backend == "torch":
+                    field_out_ii = field_out_ii.detach().cpu().numpy()
 
                 field_out[:, :, current_save] = field_out_ii
 

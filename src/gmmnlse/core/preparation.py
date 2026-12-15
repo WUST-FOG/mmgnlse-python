@@ -36,16 +36,12 @@ def build_frequency_grid(
 ):
 
     return (
-        2
-        * np.pi
+        2 * np.pi
         * np.fft.ifftshift(
             np.linspace(
-                -N / 2,
-                N / 2 - 1,
-                N,
+                -N / 2, N / 2 - 1, N,
             )
-        )
-        / (N * pulse.dt)
+        ) / (N * pulse.dt)
     )
 
 
@@ -56,11 +52,7 @@ def build_nonlinearity(
 
     w0 = 2 * np.pi * config.f0
 
-    return (
-        fiber.n2
-        * w0
-        / c
-    )
+    return fiber.n2 * w0 / c
 
 
 def build_dispersion(
@@ -127,36 +119,16 @@ def build_mpa_operators(
     num_modes,
 ):
 
-    D_pos = np.zeros(
-        (
-            N,
-            num_modes,
-            config.M + 1,
-        ),
-        dtype=np.complex128,
-    )
+    D_pos = np.zeros((N, num_modes, config.M + 1), dtype=np.complex128)
 
-    D_neg = np.zeros_like(
-        D_pos
-    )
+    D_neg = np.zeros_like(D_pos)
 
-    for zidx in range(
-        config.M + 1
-    ):
+    for zidx in range(config.M + 1):
 
-        Dz = (
-            D_op
-            * config.deltaZ
-            * zidx
-        )
+        Dz = D_op * config.deltaZ * zidx
+        D_pos[:, :, zidx] = np.exp(Dz)
 
-        D_pos[:, :, zidx] = (
-            np.exp(Dz)
-        )
-
-        D_neg[:, :, zidx] = (
-            np.exp(-Dz)
-        )
+        D_neg[:, :, zidx] = np.exp(-Dz)
 
     return MPAOperators(
         D_pos=D_pos,

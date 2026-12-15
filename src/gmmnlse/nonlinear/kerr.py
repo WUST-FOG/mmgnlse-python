@@ -8,6 +8,12 @@ if importlib.util.find_spec("numba") is not None:
 else:
     NUMBA_AVAILABLE = False
 
+if importlib.util.find_spec("torch") is not None:
+    import torch
+    TORCH_AVAILABLE = True
+else:
+    TORCH_AVAILABLE = False
+
 
 def compute_kerr(
     A_t,
@@ -16,6 +22,18 @@ def compute_kerr(
 ):
     """Select Kerr kernel backend based on array dimensionality and `sim.backend`."""
     backend = getattr(sim, "backend", "numpy")
+
+    if backend == "torch" and TORCH_AVAILABLE:
+        if sim.solver.endswith('vectorized'):
+            return kerr_sparse_torch_vectorized(A_t, mode_info.SR_full, sim.SK_factor, sim.fr)
+        else:
+            return kerr_sparse_torch(
+                A_t,
+                mode_info.SR,
+                mode_info.nonzero_midx1234s,
+                sim.SK_factor,
+                sim.fr,
+            )
 
     # 3D batched MPA array: shape (N, num_modes, Mz)
     if A_t.ndim == 3:
@@ -32,11 +50,7 @@ def compute_kerr(
                 )
             return Up
 
-        return kerr_sparse_mpa_vectorized(
-            A_t,
-            sim,
-            mode_info,
-        )
+        return kerr_sparse_mpa_vectorized(A_t, sim, mode_info)
 
     # 2D single-slice array: shape (N, num_modes)
     if backend == "numba" and NUMBA_AVAILABLE:
@@ -49,11 +63,35 @@ def compute_kerr(
         )
 
     # Default - numpy
-    return kerr_sparse(
-        A_t,
-        sim,
-        mode_info,
-    )
+    return kerr_sparse(A_t, sim, mode_info)
+
+
+def kerr_sparse_torch_vectorized(A_t, SR_full, SK, fr):
+    """cuBLAS-accelerated PyTorch Kerr kernel (2D: (N, M) or 3D: (N, M, Mz))."""
+    scale = SK * (1.0 - fr)
+    SR_c = SR_full.to(dtype=A_t.dtype)
+    if A_t.ndim == 2:
+        return scale * torch.einsum("ijkl,tj,tk,tl->ti", SR_c, A_t, A_t, torch.conj(A_t))
+    return scale * torch.einsum("ijkl,tjq,tkq,tlq->tiq", SR_c, A_t, A_t, torch.conj(A_t))
+
+
+def kerr_sparse_torch(A_t, SR_values, indices, SK, fr):
+    """Vectorized PyTorch sparse Kerr kernel (2D: (N, M) or 3D: (N, M, Mz))."""
+    scale = SK * (1.0 - fr)
+    m1, m2, m3, m4 = indices[0], indices[1], indices[2], indices[3]
+
+    if A_t.ndim == 2:
+        # terms shape: (N, n_terms)
+        terms = (scale * SR_values)[None, :] * A_t[:, m2] * A_t[:, m3] * torch.conj(A_t[:, m4])
+        Up = torch.zeros_like(A_t)
+        Up.index_add_(1, m1, terms)
+        return Up
+
+    # 3D MPA shape: (N, M, Mz) -> terms shape: (N, n_terms, Mz)
+    terms = (scale * SR_values)[None, :, None] * A_t[:, m2, :] * A_t[:, m3, :] * torch.conj(A_t[:, m4, :])
+    Up = torch.zeros_like(A_t)
+    Up.index_add_(1, m1, terms)
+    return Up
 
 
 @njit(parallel=True, fastmath=True, cache=True)

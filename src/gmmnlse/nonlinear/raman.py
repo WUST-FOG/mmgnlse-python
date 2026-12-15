@@ -9,6 +9,24 @@ if importlib.util.find_spec("numba") is not None:
 else:
     NUMBA_AVAILABLE = False
 
+if importlib.util.find_spec("torch") is not None:
+    import torch
+    TORCH_AVAILABLE = True
+else:
+    TORCH_AVAILABLE = False
+
+
+def _raman_build_vpl_torch(A_t, SR_values, indices, num_modes):
+    """Vectorized PyTorch sparse assembly of Vpl[t, m1, m2]."""
+    N = A_t.shape[0]
+    m1, m2, m3, m4 = indices[0], indices[1], indices[2], indices[3]
+    flat_idx = m1 * num_modes + m2
+
+    terms = SR_values[None, :] * A_t[:, m3] * torch.conj(A_t[:, m4])
+    Vpl_flat = torch.zeros((N, num_modes * num_modes), dtype=A_t.dtype, device=A_t.device)
+    Vpl_flat.index_add_(1, flat_idx, terms)
+    return Vpl_flat.view(N, num_modes, num_modes)
+
 
 @njit(parallel=True, fastmath=True, cache=True)
 def _raman_build_vpl_numba(A_t, SR_values,
@@ -50,7 +68,9 @@ def _raman_contract_numba(Up, Vpl, A_t):
 def compute_raman_sparse(fr, dt, fft, hrw,
                          Vpl, SR_values, indices, A_t, backend="numpy"):
     """Compute sparse multimode Raman response tensor Vpl in the time domain."""
-    if backend == "numba" and NUMBA_AVAILABLE:
+    if backend == "torch" and TORCH_AVAILABLE:
+        Vpl = _raman_build_vpl_torch(A_t, SR_values, indices, A_t.shape[1])
+    elif backend == "numba" and NUMBA_AVAILABLE:
         Vpl = _raman_build_vpl_numba(A_t, SR_values, indices, A_t.shape[1])
     else:
         for nz_idx in range(len(SR_values)):
@@ -109,9 +129,39 @@ def _raman_contract_mpa_numba(Up, Vpl, A_t):
                 Up[t, i, q] += acc
 
 
-def compute_raman_sparse_mpa(fr, dt, fft, hrw, Vpl, SR_values, indices, A_t, backend="numpy"):
+def _raman_build_vpl_mpa_torch(A_t, SR_values,
+                               indices, num_modes):
+    """Vectorized PyTorch 3D sparse assembly of Vpl[t, m1, m2, q]."""
+    N, _, Mz = A_t.shape
+    m1, m2, m3, m4 = indices[0], indices[1], indices[2], indices[3]
+    flat_idx = m1 * num_modes + m2
+
+    # terms shape: (N, n_terms, Mz)
+    terms = SR_values[None, :, None] * A_t[:, m3, :] * torch.conj(A_t[:, m4, :])
+    Vpl_flat = torch.zeros(
+        (N, num_modes * num_modes, Mz),
+        dtype=A_t.dtype,
+        device=A_t.device,
+    )
+    Vpl_flat.index_add_(1, flat_idx, terms)
+    return Vpl_flat.view(N, num_modes, num_modes, Mz)
+
+
+def _raman_build_vpl_mpa_torch_vectorized(A_t, SR_full):
+    """cuBLAS-accelerated 3D assembly of Vpl[t, i, j, q]."""
+    SR_c = SR_full.to(dtype=A_t.dtype)
+    return torch.einsum("ijkl,tkq,tlq->tijq", SR_c, A_t, torch.conj(A_t))
+
+
+def compute_raman_sparse_mpa(fr, dt, fft, hrw,
+                             Vpl, A_t, SR_values, indices=None, backend="numpy"):
     """Compute batched 3D sparse multimode Raman response tensor Vpl for MPA."""
-    if backend == "numba" and NUMBA_AVAILABLE:
+    if backend == "torch" and TORCH_AVAILABLE:
+        if indices is None:
+            Vpl = _raman_build_vpl_mpa_torch_vectorized(A_t, SR_values)
+        else:
+            Vpl = _raman_build_vpl_mpa_torch(A_t, SR_values, indices, A_t.shape[1])
+    elif backend == "numba" and NUMBA_AVAILABLE:
         Vpl = _raman_build_vpl_mpa_numba(A_t, SR_values, indices, A_t.shape[1])
     else:
         for nz_idx in range(len(SR_values)):
