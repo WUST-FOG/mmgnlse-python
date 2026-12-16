@@ -127,7 +127,18 @@ Run any of the included examples from the repository root:
    ```bash
    python -m gmmnlse.examples.03_soliton_propagation
    ```
+4. **Multimode Soliton Propagation with Differential Group Delay** -
+   Nonlinear propagation of a 50 fs, 5.5 kW sech pulse at 835 nm
+   in a synthetic three-mode fiber over three soliton periods ($3z_0$).
+   Demonstrates mode-dependent dispersion, differential group delay
+   (modal walk-off), Kerr and Raman nonlinearities, and their influence
+   on temporal and spectral evolution. Includes logarithmic intensity
+   and spectral plots (down to -20 dB) and saves simulation results
+   for further analysis. Example calculated using cuda and torch backend.
 
+   ```bash
+   python -m gmmnlse.examples.04_multimode_soliton_propagation
+   ```
 ---
 
 ## Benchmarks & Validation
