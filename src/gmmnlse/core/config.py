@@ -37,6 +37,7 @@ class SimulationConfig:
     save_period: float
 
     # Physics & solver controls
+    nonlinear_model: Literal["gnlse", "envelope_uppe"] = "gnlse"
     solver: Literal["ssfm", "ssfm_adaptive", "rk4ip", "rk4ip_fixed", "mpa", "mpa_vectorized"] = "ssfm"
     sw: bool = True
     fr: float | None = None
@@ -80,6 +81,7 @@ class PropagationContext:
     hrw: np.ndarray
     D: object
     fft: Any = None
+    beta_full: Any = None
 
 
 @dataclass

@@ -46,7 +46,7 @@ class MMGNLSE:
 
         nonlin_const = build_nonlinearity(self.fiber, self.config)
 
-        D_op = build_dispersion(
+        D_op, beta_full = build_dispersion(
             self.fiber,
             self.config,
             self.N,
@@ -98,6 +98,9 @@ class MMGNLSE:
             else:
                 D = torch.as_tensor(D, dtype=cdtype, device=device)
 
+            if beta_full is not None:
+                beta_full = torch.as_tensor(beta_full, dtype=rdtype, device=device)
+
             hrw = torch.as_tensor(hrw, dtype=cdtype, device=device)
             omegas = torch.as_tensor(omegas, dtype=rdtype, device=device)
             mode_info = ModeInfo(
@@ -118,6 +121,7 @@ class MMGNLSE:
                 hrw=hrw,
                 D=D,
                 fft=fft,
+                beta_full=beta_full,
             )
         )
 
@@ -207,7 +211,6 @@ class MMGNLSE:
         n_steps = int(round(self.fiber.L0 / step_size))
         n_saves = self.fiber.L0 / self.config.save_period
         save_points = round(n_saves) + 1
-        save_freq = round(n_steps / n_saves)  # Number of large steps per save
 
         if n_steps < round(n_saves):
             raise ValueError(

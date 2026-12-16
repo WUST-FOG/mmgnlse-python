@@ -30,7 +30,7 @@ def mpa_nrmse(current, previous):
 def _get_cached_prefactor(sim, ctx):
     prefactor = getattr(ctx, "_shock_prefactor", None)
     if prefactor is None:
-        prefactor = build_shock_prefactor(ctx.nonlin_const, sim, ctx.omegas)
+        prefactor = build_shock_prefactor(ctx.nonlin_const, sim, ctx.omegas, ctx.beta_full)
         ctx._shock_prefactor = prefactor
     return prefactor
 

@@ -146,7 +146,7 @@ def get_dA_dz_freq(A_t, dt, sim, mode_info, hrw,
     avoiding the redundant FFT -> IFFT round-trip in RK4IP and MPA.
     """
     Up = _build_nonlinear_polarization(A_t, dt, sim, mode_info, hrw, fft)
-    return prefactor[:, None] * fft.ifft(Up, axis=0)
+    return prefactor * fft.ifft(Up, axis=0)
 
 
 def get_dA_dz_mpa_freq(A_t, dt, sim, mode_info, hrw,
@@ -189,4 +189,4 @@ def get_dA_dz_mpa_freq(A_t, dt, sim, mode_info, hrw,
                 A_t.transpose(0, 2, 1)[..., None],
             )[..., 0].transpose(0, 2, 1)
 
-    return prefactor[:, None, None] * fft.ifft(Up, axis=0)
+    return prefactor[:, :, None] * fft.ifft(Up, axis=0)

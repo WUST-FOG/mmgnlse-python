@@ -71,6 +71,12 @@ def build_dispersion(
         beta0 = 0.0
         beta1 = 0.0
         beta = beta_rel
+        beta_full = None
+        if config.nonlinear_model == "envelope_uppe":
+            # Reconstruct full propagation constant beta_m(w) [1/m] for Envelope-UPPE
+            beta1_rel = getattr(fiber, "beta1_rel", None)
+            walkoff = omegas[:, None] * np.asarray(beta1_rel)[None, :num_modes] if beta1_rel is not None else 0.0
+            beta_full = (fiber.n0 * (w0 + omegas[:, None]) / c) + walkoff + beta_rel
     else:
         beta = calculate_beta(
             N,
@@ -84,6 +90,9 @@ def build_dispersion(
         dw = omegas[idx0 + 1] - omegas[idx0]
         beta1 = (beta[idx0 + 1, 0] - beta[idx0, 0]) / dw
         beta0 = beta[idx0, 0]
+        beta_full = None
+        if config.nonlinear_model == "envelope_uppe":
+            beta_full = beta
 
     # Build frequency-dependent power loss [1/m] per mode (shape: (N, num_modes))
     alphaw = np.zeros((N, num_modes), dtype=np.float64)
@@ -109,7 +118,7 @@ def build_dispersion(
             beta[:, mode] - beta0 - beta1 * omegas
         )
 
-    return D_op
+    return D_op, beta_full
 
 
 def build_mpa_operators(

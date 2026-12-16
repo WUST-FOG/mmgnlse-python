@@ -10,16 +10,7 @@ else:
 
 
 from gmmnlse.nonlinear.rhs import get_dA_dz_freq
-from gmmnlse.nonlinear.shock import build_shock_prefactor
-from gmmnlse.solvers.mpa import _is_torch
-
-
-def _get_cached_prefactor(sim, ctx):
-    prefactor = getattr(ctx, "_shock_prefactor", None)
-    if prefactor is None:
-        prefactor = build_shock_prefactor(ctx.nonlin_const, sim, ctx.omegas)
-        ctx._shock_prefactor = prefactor
-    return prefactor
+from gmmnlse.solvers.mpa import _get_cached_prefactor, _is_torch
 
 
 def _get_half_D_op(sim, ctx):
