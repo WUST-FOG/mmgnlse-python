@@ -117,15 +117,15 @@ Run any of the included examples from the repository root:
 
 1. **Octave-Spanning Supercontinuum Generation (Dudley et al., 2006)** - 6-solver comparison of a $50\text{ fs}$, $10\text{ kW}$ pulse at $835\text{ nm}$ in a $15\text{ cm}$ photonic crystal fiber:
    ```bash
-   python -m gmmnlse.example.01_supercontinuum_generation
+   python -m gmmnlse.examples.01_supercontinuum_generation
    ```
 2. **Analytical GVD Pulse Broadening** - Linear Gaussian broadening over $3 L_D$ compared against exact complex analytical theory ($\tau(z)/\tau_0 = \sqrt{1 + (z/L_D)^2}$):
    ```bash
-   python -m gmmnlse.example.02_gvd_pulse_broadening
+   python -m gmmnlse.examples.02_gvd_pulse_broadening
    ```
 3. **Fundamental Soliton ($N = 1$) Propagation** - Exact balance between anomalous dispersion ($\beta_2 < 0$) and Kerr self-phase modulation ($\gamma > 0$) across 5 soliton periods ($5 z_0$):
    ```bash
-   python -m gmmnlse.example.03_soliton_propagation
+   python -m gmmnlse.examples.03_soliton_propagation
    ```
 
 ---
@@ -460,14 +460,99 @@ python -m gmmnlse.benchmarks.benchmark_rhs
 
 ---
 
-## References & Acknowledgments
+## Origins and Acknowledgments
 
-- J. M. Dudley, G. Genty, and S. Coen, *"Supercontinuum generation in photonic crystal fiber,"* Rev. Mod. Phys. **78**, 1135-1184 (2006).
-- J. Hult, *"A fourth-order Runge–Kutta in the interaction picture method for simulating supercontinuum generation in optical fibers,"* J. Lightwave Technol. **25**, 3770-3775 (2007).
-- L. G. Wright et al., *"Multimode nonlinear fiber optics: massively parallel numerical solver, tutorial, and outlook,"* IEEE J. Sel. Top. Quantum Electron. **24**, 1-16 (2018).
-- Y.-H. Chen et al., [*MMTools* (Cornell Wise Lab)](https://github.com/AaHaHaa/MMTools/tree/main), for interaction-picture adaptive stepping and broadband numerical schemes.
+### Project Background
 
----
+The `mmgnlse-python` project originated in 2020 during my PhD
+research as an effort to develop a Python implementation of
+numerical methods for simulating nonlinear light propagation
+in multimode optical fibers.
 
-## License
-[MIT](https://choosealicense.com/licenses/mit/)
+The initial development was inspired by
+[GMMNLSE-Solver-FINAL](https://github.com/WiseLabAEP/GMMNLSE-Solver-FINAL/tree/master),
+a MATLAB/CUDA-based solver for the generalized multimode
+nonlinear Schrödinger equation (GMMNLSE).
+
+Since then, the project has evolved into an independently
+developed Python package, incorporating a modular,
+object-oriented architecture, Python-specific numerical
+optimizations, and multiple propagation algorithms.
+
+## Scientific and Software Acknowledgments
+
+The development of this package has been informed by the
+following open-source projects:
+
+- **SCGBookCode** 
+  [jtravs/SCGBookCode](https://github.com/jtravs/SCGBookCode)
+
+  The single-mode propagation example was inspired by the MATLAB
+  code accompanying the book *Supercontinuum Generation in
+  Optical Fibers*, edited by J. M. Dudley and J. R. Taylor.
+
+- **GMMNLSE-Solver-FINAL** 
+  [WiseLabAEP/GMMNLSE-Solver-FINAL](https://github.com/WiseLabAEP/GMMNLSE-Solver-FINAL/tree/master)
+
+  Provided the initial scientific and computational inspiration
+  for implementing GMMNLSE numerical methods in Python.
+
+- **MMTools** 
+  [AaHaHaa/MMTools](https://github.com/AaHaHaa/MMTools/tree/main)
+
+  Provided additional insights into numerical propagation
+  algorithms and computational approaches for multimode
+  nonlinear optical simulations.
+
+The numerical methods have been independently implemented
+in Python. The package does not incorporate source code
+or CUDA kernels from these repositories.
+
+### Reproduced Examples
+
+Selected simulation examples from GMMNLSE-Solver-FINAL
+have been recreated to support numerical validation:
+
+- **GRIN10:** Recreated using the existing MATLAB `.mat`
+  input data files.
+- **OM4_6:** Recreated using input data recalculated with
+  alternative mode solvers.
+
+These examples provide a basis for comparing the Python
+implementation with the original MATLAB-based simulations.
+
+### Project Status
+
+This project is independently developed and is not currently under active maintenance. 
+Future contributions and improvements are welcome.
+
+## References
+
+1. J. M. Dudley, G. Genty, and S. Coen,
+   "Supercontinuum generation in photonic crystal fiber,"
+   *Reviews of Modern Physics*, **78**, 1135–1184 (2006).
+
+2. J. Hult,
+   "A fourth-order Runge–Kutta in the interaction picture
+   method for simulating supercontinuum generation in
+   optical fibers,"
+   *Journal of Lightwave Technology*, **25**,
+   3770–3775 (2007).
+
+3. L. G. Wright et al.,
+   "Multimode nonlinear fiber optics: massively parallel
+   numerical solver, tutorial, and outlook,"
+   *IEEE Journal of Selected Topics in Quantum Electronics*,
+   **24**, 1–16 (2018).
+
+4. Y.-H. Chen et al.,
+   *MMTools*,
+   [GitHub repository](https://github.com/AaHaHaa/MMTools/tree/main).
+   Reference implementation for interaction-picture adaptive
+   stepping and broadband numerical propagation schemes.
+
+### License
+
+This project is licensed under the MIT License.
+
+See the [LICENSE](LICENSE) file for details.
