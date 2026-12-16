@@ -1,4 +1,5 @@
 ![CI](https://github.com/WUST-FOG/mmgnlse-python/workflows/CI/badge.svg)
+[![DOI](https://zenodo.org/badge/github/512468854.svg)](https://doi.org/10.5281/zenodo.25284451)
 ![Visits](https://badges.pufler.dev/visits/WUST-FOG/mmgnlse-python)
 
 # GMMNLSE Python Solver
@@ -567,3 +568,26 @@ Future contributions and improvements are welcome.
 This project is licensed under the MIT License.
 
 See the [LICENSE](LICENSE) file for details.
+
+---
+
+## Citation
+
+If you use `mmgnlse-python` in your research, please cite:
+
+```
+@software{Majchrowska_mmgnlse_python_2026,
+  author    = {Majchrowska, Sylwia},
+  title     = {{mmgnlse-python: Python Solver for the Generalized
+                Multimode Nonlinear Schrödinger Equation}},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25284451},
+  url       = {https://doi.org/10.5281/zenodo.25284451}
+}
+```
+
+For reproducibility, please cite the specific software version
+used in your simulations. 
+
+Citation metadata is available in [CITATION.cff](CITATION.cff).
