@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+
+message: "If you use mmgnlse-python in your research, please cite this software."
+
+type: software
+
+title: "mmgnlse-python: Python solver for the generalized multimode nonlinear Schrödinger equation"
+
+authors:
+  - family-names: Majchrowska
+    given-names: Sylwia
+    orcid: "https://orcid.org/0000-0001-7576-7167"
+
+abstract: >-
+  Python software for numerical simulation of nonlinear optical pulse
+  propagation in multimode fibers using the generalized multimode
+  nonlinear Schrodinger equation (GMMNLSE). The package includes
+  numerical propagation methods such as SSFM, MPA, and RK4IP.
+
+keywords:
+  - GMMNLSE
+  - multimode fiber optics
+  - nonlinear optics
+  - numerical simulation
+  - Python
+
+license: MIT
+
+repository-code: "https://github.com/WUST-FOG/mmgnlse-python"
