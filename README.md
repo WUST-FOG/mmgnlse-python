@@ -19,10 +19,10 @@ Built on a clean, extensible architecture supporting multiple numerical integrat
   - **Fixed SSFM (`ssfm`)**: Symmetrized Split-Step Fourier Method with 4th-order Runge–Kutta nonlinear integration.
   - **Adaptive MPA (`mpa` & `mpa_vectorized`)**: Massively Parallel Algorithm with under-relaxation and recursive step-halving for stiff multimode nonlinear dynamics.
 - **Full Nonlinear & Dispersive Physics**:
-  - Arbitrary dispersion profiles from wavelength-dependent effective refractive indices $n_{\text{eff}}(\lambda)$ or Taylor expansion coefficients ($\beta_2 \dots \beta_{10}$).
-  - Sparse 4-wave mixing / Kerr overlap tensor evaluation ($S_{ijkl}$) with optional Numba JIT acceleration.
-  - Multiple silica Raman response models (**Blow-Wood**, **Hollenbeck-Cantrell**, **Lin-Agrawal**).
-  - First-order optical shock / self-steepening with frequency-clamped physical bounds.
+  - Arbitrary dispersion profiles from wavelength-dependent effective refractive indices $n_{\text{eff}}(\lambda)$ or Taylor expansion coefficients ($\beta_2 \dots \beta_{10}$) with differential modal group delay ($\Delta\beta_1$).
+  - Sparse & cuBLAS-batched four-wave mixing / Kerr overlap tensor evaluation ($S_{ijkl}$) across NumPy, Numba JIT, and PyTorch (CUDA/MPS/CPU).
+  - Multiple silica Raman response models: scalar **Blow–Wood** (`"blowwood"`), **Hollenbeck–Cantrell** (`"holltrell"`), **Lin–Agrawal** (`"linagrawal"`), and full vectorial **Lin–Agrawal Polarisation Raman** (`"polarisation"`, separating isotropic $h_a(t)$ and anisotropic orthogonal $h_b(t)$ scattering for birefringent CGNLSE fibers).
+  - Choice of frequency-domain nonlinear prefactors (`config.nonlinear_model`): standard linear optical shock / self-steepening $(1 + \Omega/\omega_0)$ (`"gnlse"`) or exact **Envelope-UPPE** modal waveguide scaling $(\omega/\omega_0)^2 [\beta_m(\omega_0)/\beta_m(\omega)]$ (`"envelope_uppe"`) for multi-octave supercontinuum and dispersive-wave accuracy.
 - **Validation & Benchmarking Suite**:
   - Built-in physical conservation and accuracy metrics (relative field/spectrum error, smoothed spectral envelope error, temporal centroid shift, energy error, and photon-number conservation).
   - Different FFT backends (`NumPy`, `SciPy`, `pyFFTW`).
@@ -34,7 +34,6 @@ Built on a clean, extensible architecture supporting multiple numerical integrat
 
 ## Repository Structure
 
-```text
 ```text
 mmgnlse-python/
 ├── pyproject.toml
@@ -114,32 +113,19 @@ pip install -e .
 
 ## Physics Examples
 
-Run any of the included examples from the repository root:
+Runnable simulation scripts are included in [`examples/`](src/gmmnlse/examples), spanning single-mode analytical validation benchmarks, synthetic multimode soliton dynamics, graded-index (GRIN) fibers, and birefringent polarization coupling:
 
-1. **Octave-Spanning Supercontinuum Generation (Dudley et al., 2006)** - 6-solver comparison of a $50\text{ fs}$, $10\text{ kW}$ pulse at $835\text{ nm}$ in a $15\text{ cm}$ photonic crystal fiber:
-   ```bash
-   python -m gmmnlse.examples.01_supercontinuum_generation
-   ```
-2. **Analytical GVD Pulse Broadening** - Linear Gaussian broadening over $3 L_D$ compared against exact complex analytical theory ($\tau(z)/\tau_0 = \sqrt{1 + (z/L_D)^2}$):
-   ```bash
-   python -m gmmnlse.examples.02_gvd_pulse_broadening
-   ```
-3. **Fundamental Soliton ($N = 1$) Propagation** - Exact balance between anomalous dispersion ($\beta_2 < 0$) and Kerr self-phase modulation ($\gamma > 0$) across 5 soliton periods ($5 z_0$):
-   ```bash
-   python -m gmmnlse.examples.03_soliton_propagation
-   ```
-4. **Multimode Soliton Propagation with Differential Group Delay** -
-   Nonlinear propagation of a 50 fs, 5.5 kW sech pulse at 835 nm
-   in a synthetic three-mode fiber over three soliton periods ($3z_0$).
-   Demonstrates mode-dependent dispersion, differential group delay
-   (modal walk-off), Kerr and Raman nonlinearities, and their influence
-   on temporal and spectral evolution. Includes logarithmic intensity
-   and spectral plots (down to -20 dB) and saves simulation results
-   for further analysis. Example calculated using cuda and torch backend.
+* **[`01_supercontinuum_generation.py`](src/gmmnlse/examples/README.md#1-octave-spanning-supercontinuum-generation-01_supercontinuum_generationpy)** — 6-solver comparison of octave-spanning supercontinuum generation in a photonic crystal fiber (Dudley et al., *Rev. Mod. Phys.* 2006).
+* **[`02_gvd_pulse_broadening.py`](src/gmmnlse/examples/README.md#2-analytical-gvd-pulse-broadening-02_gvd_pulse_broadeningpy)** — Linear Gaussian pulse broadening over $3L_D$ verified against exact analytical dispersion theory (Agrawal, *Nonlinear Fiber Optics*).
+* **[`03_soliton_propagation.py`](src/gmmnlse/examples/README.md#3-fundamental-soliton-n1-propagation-03_soliton_propagationpy)** — Fundamental soliton ($N = 1$) propagation across $5z_0$ balancing anomalous GVD and Kerr SPM (Hasegawa & Tappert, *Appl. Phys. Lett.* 1973).
+* **[`04_multimode_soliton_propagation.py`](src/gmmnlse/examples/README.md#4-multimode-soliton-propagation-with-differential-group-delay-04_multimode_soliton_propagationpy)** — 3-mode soliton propagation with modal walk-off, Kerr, and Raman effects on CUDA (Renninger & Wise, *Nat. Commun.* 2013).
+* **[`05_grin10_beam_self_cleaning.py`](src/gmmnlse/examples/README.md#5-grin10-normal-dispersion-beam-self-cleaning-05_grin10_beam_self_cleaningpy)** — 1030 nm normal-dispersion spectral broadening and Kerr spatial beam self-cleaning across 10 modes (Krupa et al., *Nat. Photonics* 2017).
+* **[`06_om4_6modes_uppe_extension.py`](src/gmmnlse/examples/README.md#6-om4-6-mode-supercontinuum--dispersive-waves-06_om4_6modes_uppe_extensionpy)** — 1550 nm anomalous-dispersion soliton fission and resonant dispersive-wave emission across 6 modes in an OM4 GRIN fiber with exact MM-UPPE modal waveguide scaling $(\omega/\omega_0)^2 [\beta_m(\omega_0)/\beta_m(\omega)]$(Wright et al., *Phys. Rev. Lett.* 2015).
+* **[`07_birefringent_soliton_trapping.py`](src/gmmnlse/examples/README.md#7-birefringent-soliton-trapping--orthogonal-raman-07_birefringent_soliton_trappingpy)** — Coupled GNLSE soliton trapping, XPM frequency shifts, and orthogonal Raman ($h_b$) energy transfer (Stefańska et al., *Opt. Lett.* 2022).
+* **[`08_vector_mi_compare.py`](src/gmmnlse/examples/README.md#8-vector-modulation-instability-in-normal-dispersion-08_vector_mi_comparepy)** — Spontaneous vector modulation instability in circularly polarized eigenmodes comparing pure Kerr vs. vectorial Raman (Zołnacz et al., *Opt. Express* 2021).
 
-   ```bash
-   python -m gmmnlse.examples.04_multimode_soliton_propagation
-   ```
+See [`examples/README.md`](src/gmmnlse/examples/README.md) for physical parameters, literature references, and run commands.
+
 ---
 
 ## Benchmarks & Validation
