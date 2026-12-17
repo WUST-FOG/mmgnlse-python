@@ -23,11 +23,27 @@ def build_mode_info(fiber):
 
     nz = np.nonzero(fiber.SR)
 
-    return ModeInfo(
+    info = ModeInfo(
         nonzero_midx1234s=np.vstack(nz),
         SR=fiber.SR[nz],
         SR_full=fiber.SR,
     )
+
+    sr_a = getattr(fiber, "SR_raman_a", None)
+    if sr_a is not None:
+        nz_a = np.nonzero(sr_a)
+        info.SR_raman_a = sr_a[nz_a]
+        info.SR_raman_a_full = sr_a
+        info.nonzero_midx1234s_a = np.vstack(nz_a)
+
+    sr_b = getattr(fiber, "SR_raman_b", None)
+    if sr_b is not None:
+        nz_b = np.nonzero(sr_b)
+        info.SR_raman_b = sr_b[nz_b]
+        info.SR_raman_b_full = sr_b
+        info.nonzero_midx1234s_b = np.vstack(nz_b)
+
+    return info
 
 
 def build_frequency_grid(
@@ -68,6 +84,9 @@ def build_dispersion(
     if betas_attr is not None:
         # Exact Taylor dispersion directly on the FFT frequency grid (no interpolation loss)
         beta_rel = calculate_beta_from_taylor(N, num_modes, w0, betas_attr, omegas)
+        beta1_rel = getattr(fiber, "beta1_rel", None)
+        if beta1_rel is not None:
+            beta_rel = beta_rel + omegas[:, None] * np.asarray(beta1_rel)[None, :num_modes]
         beta0 = 0.0
         beta1 = 0.0
         beta = beta_rel

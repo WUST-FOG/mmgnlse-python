@@ -67,9 +67,18 @@ class SimulationConfig:
 @dataclass
 class ModeInfo:
 
-    nonzero_midx1234s: np.ndarray
-    SR: np.ndarray
-    SR_full: np.ndarray
+    nonzero_midx1234s: Any
+    SR: Any
+    SR_full: Any
+
+    # Optional vectorial / anisotropic Raman tensors (for raman_model="polarisation")
+    SR_raman_a: Any = None
+    SR_raman_a_full: Any = None
+    nonzero_midx1234s_a: Any = None
+    SR_raman_b: Any = None
+    SR_raman_b_full: Any = None
+    nonzero_midx1234s_b: Any = None
+    hrw_b: Any = None
 
 
 @dataclass

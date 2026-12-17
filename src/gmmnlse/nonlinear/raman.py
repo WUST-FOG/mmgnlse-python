@@ -359,3 +359,37 @@ if __name__ == "__main__":
     plt.grid(True, alpha=0.3)
     plt.tight_layout()
     plt.show()
+
+
+def raman_polarisation(pulse, N, fr_override=None):
+    """
+    Vectorial Raman response for fused silica (Lin & Agrawal 2006 / cgnlse-python).
+    Returns (fr, ha_w, hb_w) in the frequency domain.
+    """
+    dt = pulse.dt  # ps
+    t = np.arange(N, dtype=np.float64) * dt
+
+    # Constants from Lin & Agrawal (Opt. Lett. 31, 3086, 2006)
+    fr = 0.245 if fr_override is None else fr_override
+    tau1 = 0.0122   # 12.2 fs in ps
+    tau2 = 0.0320   # 32.0 fs in ps
+    taub = 0.0960   # 96.0 fs in ps
+
+    fa = 0.75
+    fb = 0.21
+    fc = 0.04
+
+    h1 = ((tau1**2 + tau2**2) / (tau1 * tau2**2)) * np.exp(-t / tau2) * np.sin(t / tau1)
+    h2 = ((2.0 * taub - t) / (taub**2)) * np.exp(-t / taub)
+
+    ha_t = fa * h1
+    hb_t = fb * h2 + fc * h1
+
+    # Normalize so integral(ha + hb) dt = 1
+    norm = np.sum(ha_t + hb_t) * dt
+    ha_t /= norm
+    hb_t /= norm
+
+    ha_w = np.fft.ifft(ha_t) * N
+    hb_w = np.fft.ifft(hb_t) * N
+    return fr, ha_w, hb_w

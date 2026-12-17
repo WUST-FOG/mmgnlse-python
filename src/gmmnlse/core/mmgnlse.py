@@ -3,7 +3,7 @@ import time
 
 import numpy as np
 
-from gmmnlse.core.config import ModeInfo, PropagationContext
+from gmmnlse.core.config import PropagationContext
 from gmmnlse.core.fft_backend import _fft
 from gmmnlse.core.preparation import (
     build_dispersion,
@@ -13,6 +13,7 @@ from gmmnlse.core.preparation import (
     build_nonlinearity,
     build_raman,
 )
+from gmmnlse.nonlinear.raman import raman_polarisation
 from gmmnlse.solvers.mpa import (
     mpa_step,
     mpa_step_vectorized,
@@ -54,12 +55,21 @@ class MMGNLSE:
             omegas,
         )
 
-        fr, hrw = build_raman(
-            self.pulse,
-            self.N,
-            raman_model=getattr(self.config, "raman_model", "blowwood"),
-            fr_override=self.config.fr,
-        )
+        if getattr(self.config, "raman_model", "blowwood") == "polarisation":
+            fr, hrw, hrw_b = raman_polarisation(
+                self.pulse,
+                self.N,
+                fr_override=self.config.fr if self.config.fr > 0 else None,
+            )
+            self.config.fr = fr
+            mode_info.hrw_b = hrw_b
+        else:
+            fr, hrw = build_raman(
+                self.pulse,
+                self.N,
+                raman_model=getattr(self.config, "raman_model", "blowwood"),
+                fr_override=self.config.fr,
+            )
 
         self.config.fr = fr
 
@@ -103,11 +113,23 @@ class MMGNLSE:
 
             hrw = torch.as_tensor(hrw, dtype=cdtype, device=device)
             omegas = torch.as_tensor(omegas, dtype=rdtype, device=device)
-            mode_info = ModeInfo(
-                SR=torch.as_tensor(mode_info.SR, dtype=rdtype, device=device),
-                SR_full=torch.as_tensor(mode_info.SR_full, dtype=rdtype, device=device),
-                nonzero_midx1234s=torch.as_tensor(mode_info.nonzero_midx1234s, dtype=torch.long, device=device),
+            mode_info.SR = torch.as_tensor(mode_info.SR, dtype=rdtype, device=device)
+            mode_info.SR_full = torch.as_tensor(mode_info.SR_full, dtype=rdtype, device=device)
+            mode_info.nonzero_midx1234s = torch.as_tensor(
+                mode_info.nonzero_midx1234s, dtype=torch.long, device=device
             )
+            if mode_info.SR_raman_a_full is not None:
+                mode_info.SR_raman_a = torch.as_tensor(mode_info.SR_raman_a, dtype=rdtype, device=device)
+                mode_info.SR_raman_a_full = torch.as_tensor(mode_info.SR_raman_a_full, dtype=rdtype, device=device)
+                mode_info.nonzero_midx1234s_a = torch.as_tensor(mode_info.nonzero_midx1234s_a, dtype=torch.long,
+                                                                device=device)
+            if mode_info.SR_raman_b_full is not None:
+                mode_info.SR_raman_b = torch.as_tensor(mode_info.SR_raman_b, dtype=rdtype, device=device)
+                mode_info.SR_raman_b_full = torch.as_tensor(mode_info.SR_raman_b_full, dtype=rdtype, device=device)
+                mode_info.nonzero_midx1234s_b = torch.as_tensor(mode_info.nonzero_midx1234s_b, dtype=torch.long,
+                                                                device=device)
+            if mode_info.hrw_b is not None:
+                mode_info.hrw_b = torch.as_tensor(mode_info.hrw_b, dtype=cdtype, device=device)
             self._torch_device = device
             self._torch_cdtype = cdtype
 
